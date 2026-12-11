@@ -207,7 +207,6 @@ export default function LandingPage() {
                 <div><dt>Squad</dt><dd>{squad}</dd></div>
                 <div><dt>Teams</dt><dd>Formed branch-wise - join a forming team by request, or create your own as captain.</dd></div>
               </dl>
-              <p className="sport-dialog-note">Login is only for students who want to participate, form a team, or create one - browsing stays open to everyone.</p>
               <div className="sport-dialog-actions">
                 <Link className="sports-temp-btn sports-temp-btn--primary" to={`/login?next=${encodeURIComponent(`/app?sport=${name}`)}`}>Log in <span aria-hidden="true">&rarr;</span></Link>
                 <Link className="sports-temp-btn sports-temp-btn--ghost" to={`/sport/${img.split('/').pop()?.replace(/\.webp$/, '')}`}>Keep exploring <span aria-hidden="true">&rarr;</span></Link>

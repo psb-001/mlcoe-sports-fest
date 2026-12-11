@@ -195,7 +195,6 @@ export default function SportPage() {
               <Link className="sportpage-btn sportpage-btn--primary" to={`/login?next=${encodeURIComponent(`/app?sport=${meta.name}`)}`}>Log in <span aria-hidden="true">&rarr;</span></Link>
               <a className="sportpage-btn sportpage-btn--ghost" href="#live">See live score <span aria-hidden="true">&darr;</span></a>
             </div>
-            <p className="sportpage-hero-note sportpage-stagger">Login is only for students who want to participate, form a team, or create one - everything here is open to browse.</p>
           </div>
           <div className="sportpage-artwrap" aria-hidden="true">
             <span className="sportpage-ring sportpage-ring--outer" />
