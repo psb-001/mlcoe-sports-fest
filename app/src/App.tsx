@@ -13,6 +13,7 @@ const CreateTeamPage = lazy(() => import("./pages/StudentPages").then((m) => ({ 
 const TeamDetailPage = lazy(() => import("./pages/StudentPages").then((m) => ({ default: m.TeamDetailPage })));
 const ProfilePage = lazy(() => import("./pages/StudentPages").then((m) => ({ default: m.ProfilePage })));
 const AdminPage = lazy(() => import("./pages/Admin"));
+const AdminTeamPage = lazy(() => import("./pages/Admin").then((m) => ({ default: m.AdminTeamPage })));
 const SportPage = lazy(() => import("./pages/SportPage"));
 
 gsap.registerPlugin(ScrollTrigger);
@@ -62,7 +63,7 @@ function useSmoothScroll() {
 
 /** SPA navigation keeps the old scroll position (e.g. landing sports grid
  *  -> sport page would land mid-page). Reset to top on pathname change;
- *  same-page hash links (#sports / #how) are unaffected. */
+ *  same-page hash links (#sports) are unaffected. */
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
@@ -86,6 +87,7 @@ export default function App() {
         <Route path="team/:id" element={<TeamDetailPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
+      <Route path="/admin/team/:id" element={<AdminTeamPage />} />
       <Route path="/admin" element={<AdminPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

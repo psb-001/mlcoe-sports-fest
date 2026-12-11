@@ -112,7 +112,7 @@ export default function LandingPage() {
   return <div ref={root} className={`landing ${paused ? 'paused' : ''}`}>
     <section className="landing-hero" aria-labelledby="hero-title">
       <ShaderSkyCanvas paused={paused}/>
-      <nav className="landing-nav" aria-label="Main navigation"><div className="nav-dock"><a href="#sports">Sports</a><a href="#how">How it works</a><Link className="nav-dock-login" to="/login">Student Login <span aria-hidden="true">↗</span></Link></div></nav>
+      <nav className="landing-nav" aria-label="Main navigation"><div className="nav-dock"><a href="#sports">Sports</a><Link className="nav-dock-login" to="/login">Login <span aria-hidden="true">↗</span></Link></div></nav>
       <div id="top" className="hero-content"><img className="hero-college-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.webp" alt="MLCOE Sports" /></div>
       <div className="sticker-set">{[['/sports/football.webp', 'Football player illustration', 'pos-1'], ['/sports/cricket.webp', 'Cricket player illustration', 'pos-2'], ['/sports/kabaddi.webp', 'Kabaddi players illustration', 'pos-3'], ['/sports/volleyball.webp', 'Volleyball player illustration', 'pos-4'], ['/sports/kho-kho.webp', 'Kho-Kho players illustration', 'pos-5'], ['/sports/badminton.webp', 'Badminton players illustration', 'pos-6'], ['/sports/table-tennis.webp', 'Table tennis players illustration', 'pos-7'], ['/sports/chess.webp', 'Chess illustration', 'pos-8']].map(([src, alt, cls]) => <img key={cls} src={src} alt={alt} className={`hero-sport-img ${cls}`} />)}</div>
       <a className="scroll-cue" href="#sports">SCROLL TO EXPLORE <span>↓</span></a><button className="motion-toggle" type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play motion' : 'Pause motion'}>{paused ? '▶' : 'Ⅱ'}<span>{paused ? 'Play' : 'Pause'} motion</span></button>
@@ -180,15 +180,14 @@ export default function LandingPage() {
                 <p>Dates, venue &amp; match timings land here shortly. Till then - pick your sport above and get your branch squad ready.</p>
               </div>
               <div className="sports-temp-actions">
-                <Link className="sports-temp-btn sports-temp-btn--primary" to="/login">Student Login <span aria-hidden="true">&#8599;</span></Link>
+                <Link className="sports-temp-btn sports-temp-btn--primary" to="/login">Login <span aria-hidden="true">&#8599;</span></Link>
               </div>
             </div>
           </div>
         </div>
       </section>
       <section className="schedule-section reveal-section"><div className="section-wrap schedule-layout"><div className="section-heading"><p className="section-kicker">THE GAME PLAN / 02</p><h2>Four days.<br/><em>All in.</em></h2><p>From the first whistle to the final cheer, here’s how the action unfolds.</p></div><div className="schedule-list">{days.map(([day, event]) => <div className="schedule-row reveal-item" key={day}><span>{day}</span><strong>{event}</strong><small>TBC</small></div>)}<p className="schedule-note">Exact dates and venue will be shared once announced.</p></div></div></section>
-      <section id="how" className="how-section section-wrap reveal-section"><div className="section-heading"><div><p className="section-kicker">GET IN THE GAME / 03</p><h2>It starts with<br/><em>your team.</em></h2></div><p>Three easy steps from your first login to the field.</p></div><div className="steps-grid">{[['01', 'Log in', 'Your account is already pre-registered. Just log in - no sign-up needed.'], ['02', 'Find your branch team', 'Explore teams forming in your branch and find your people.'], ['03', 'Join and play', 'Send a request to join, get your squad together and bring your best game.']].map(([number, title, copy]) => <article className="step reveal-item" key={number}><span>{number} ↗</span><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
-      <section className="cta-band reveal-section"><div className="section-wrap cta-inner"><div className="section-heading"><p className="section-kicker">READY WHEN YOU ARE</p><h2>Your branch. Your team.<br/><em>Your trophy.</em></h2></div><Link to="/login" className="pill pill-white reveal-item">Student Login <span aria-hidden="true">→</span></Link></div></section>
+      <section className="cta-band reveal-section"><div className="section-wrap cta-inner"><div className="section-heading"><p className="section-kicker">READY WHEN YOU ARE</p><h2>Your branch. Your team.<br/><em>Your trophy.</em></h2></div><Link to="/login" className="pill pill-white reveal-item">Login <span aria-hidden="true">→</span></Link></div></section>
       <dialog ref={dialogRef} className="sport-dialog" data-lenis-prevent aria-labelledby="sport-dialog-title"
         onClick={e => { if (e.target === dialogRef.current) setSelectedSport(null); }}
         onClose={() => setSelectedSport(null)}>

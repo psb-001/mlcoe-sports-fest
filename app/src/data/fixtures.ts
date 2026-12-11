@@ -54,6 +54,20 @@ function seedFixtures(): Fixture[] {
       });
     }
   }
+  // Demo match-day state so live/recent sections are visible before the
+  // backend lands (admins overwrite these from the fixtures manager).
+  out.push(
+    {
+      id: "fx-demo-football-completed", sport: "Football", formatCode: "football",
+      teamAId: "t2", teamBId: "t6", stage: "League", date: "2026-12-11",
+      venue: "Main Football Ground", status: "completed", scoreA: "2", scoreB: "1",
+    },
+    {
+      id: "fx-demo-badminton-live", sport: "Badminton", formatCode: "badminton-doubles",
+      teamAId: "t4", teamBId: "t5", stage: "League", date: "2026-12-11",
+      venue: "Indoor Court 1", status: "live", scoreA: "18", scoreB: "16",
+    },
+  );
   return out;
 }
 

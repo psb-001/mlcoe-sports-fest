@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { Check, Clock, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Check, Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import { JOIN_REQUESTS, SPORT_FORMATS, STUDENTS, TEAMS, byId, fmtOf } from "../data/mock";
 import {
   FIXTURE_STAGES, SPORT_ORDER, fixturesForSport, formatFixtureDate,
@@ -54,6 +54,7 @@ export default function AdminPage() {
   const [teamStatus, setTeamStatus] = useState("All");
   const filteredTeams = useMemo(() => {
     const q = teamQuery.trim().toLowerCase();
+    const pctOf = (t: (typeof TEAMS)[number]) => t.memberIds.length / Math.max(1, fmtOf(t).squadSize);
     return TEAMS.filter((t) => {
       const fmt = fmtOf(t);
       const full = t.memberIds.length >= fmt.squadSize || t.status === "full";
@@ -62,7 +63,7 @@ export default function AdminPage() {
       if (teamStatus === "Forming" && full) return false;
       if (q && !`${t.name} ${byId(t.captainId).name} ${t.branch}`.toLowerCase().includes(q)) return false;
       return true;
-    });
+    }).sort((a, b) => pctOf(b) - pctOf(a) || b.memberIds.length - a.memberIds.length || a.name.localeCompare(b.name));
   }, [teamQuery, teamSport, teamStatus]);
 
   /* ---- fixtures manager ---- */
@@ -145,12 +146,12 @@ export default function AdminPage() {
   };
 
   const fullTeams = TEAMS.filter((t) => t.memberIds.length >= fmtOf(t).squadSize || t.status === "full").length;
-  const pendingReq = JOIN_REQUESTS.filter((r) => r.status === "pending").length;
+  const totalPlayers = TEAMS.reduce((sum, t) => sum + t.memberIds.length, 0);
   const stats = [
     { v: String(fullTeams), l: "FULL SQUADS", d: "locked for fixtures" },
-    { v: String(TEAMS.length), l: "REGISTERED TEAMS", d: `${fullTeams} squads full` },
+    { v: String(TEAMS.length), l: "REGISTERED TEAMS", d: `${fullTeams} squad${fullTeams === 1 ? "" : "s"} full` },
     { v: String(fixtures.length), l: "FIXTURES", d: "managed below" },
-    { v: String(pendingReq), l: "JOIN REQUESTS", d: "awaiting captains" },
+    { v: String(totalPlayers), l: "PLAYERS REGISTERED", d: "across all squads" },
   ];
 
   if (!authed) return <Navigate to="/login?role=admin" replace />;
@@ -160,7 +161,7 @@ export default function AdminPage() {
       <aside className="sidenav">
         <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
           <div className="brand-row">
-            <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+            <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ width: "auto", display: "block", flex: "none" }} />
             <div>
               <div className="brand-name">MLCOE <em>Sports</em></div>
               <span
@@ -185,8 +186,7 @@ export default function AdminPage() {
               Overview
             </a>
             <a className={adminNav === "teams" ? "navitem active" : "navitem"} href="#admin-teams" onClick={() => setAdminNav("teams")}>
-              <span style={{ flex: 1 }}>Teams &amp; Requests</span>
-              <span className="nav-badge">{pendingReq}</span>
+              <span style={{ flex: 1 }}>Teams</span>
             </a>
             <a className={adminNav === "fixtures" ? "navitem active" : "navitem"} href="#admin-fixtures" onClick={() => setAdminNav("fixtures")}>
               <span style={{ flex: 1 }}>Fixtures</span>
@@ -229,7 +229,7 @@ export default function AdminPage() {
       </header>
       <nav className="admin-mobile-nav" aria-label="Admin sections">
         <a className={adminNav === "overview" ? "chip active" : "chip"} href="#admin-overview" onClick={() => setAdminNav("overview")}>Overview</a>
-        <a className={adminNav === "teams" ? "chip active" : "chip"} href="#admin-teams" onClick={() => setAdminNav("teams")}>Teams &amp; Requests</a>
+        <a className={adminNav === "teams" ? "chip active" : "chip"} href="#admin-teams" onClick={() => setAdminNav("teams")}>Teams</a>
         <a className={adminNav === "fixtures" ? "chip active" : "chip"} href="#admin-fixtures" onClick={() => setAdminNav("fixtures")}>Fixtures</a>
       </nav>
 
@@ -238,7 +238,7 @@ export default function AdminPage() {
           <div>
             <div className="eyebrow-txt">Admin Portal</div>
             <h1>Fest <em>control</em></h1>
-            <p className="sub">Registered teams, fixtures and join requests - everything organisers need in one place.</p>
+            <p className="sub">Registered teams and fixtures - everything organisers need in one place.</p>
           </div>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Link className="btn-o" to="/">View public site</Link>
@@ -283,7 +283,7 @@ export default function AdminPage() {
             </select>
           </div>
           <div className="table-scroll">
-            <table className="students">
+            <table className="students teams-table">
               <thead>
                 <tr>
                   <th>TEAM</th>
@@ -305,33 +305,33 @@ export default function AdminPage() {
                   return (
                     <tr key={t.id}>
                       <td>
-                        <b>{t.name}</b>
+                        <Link className="admin-team-link" to={`/admin/team/${t.id}`}>{t.name}</Link>
                         <div className="mut" style={{ fontSize: 13 }}>{t.branch} branch</div>
                       </td>
-                      <td>
+                      <td data-label="Sport + Format">
                         <span className="pill pill-sport" style={{ background: `var(${fmt.tintVar})` }}>{fmt.label}</span>
                       </td>
-                      <td>
+                      <td data-label="Captain" className="admin-nowwrap">
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
                           <Avatar ini={captain.initials} bg={`var(${fmt.tintVar})`} s={34} />
                           <b>{captain.name}</b>
                         </span>
                       </td>
-                      <td>{captain.phone}</td>
-                      <td>
+                      <td data-label="Phone" className="admin-nowwrap">{captain.phone}</td>
+                      <td data-label="Squad">
                         <div className="progress admin-squad-bar" role="img" aria-label={`${t.memberIds.length} of ${fmt.squadSize} players registered`}>
                           <div style={{ width: `${pct}%` }} />
                         </div>
                         <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>{t.memberIds.length} / {fmt.squadSize}</div>
                       </td>
-                      <td>
+                      <td data-label="Status">
                         {full ? (
                           <span className="pill pill-active"><Check size={12} strokeWidth={3} /> FULL</span>
                         ) : (
                           <span className="pill pill-forming">FORMING</span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Requests">
                         {pending > 0 ? (
                           <span className="pill pill-temp"><Clock size={12} /> {pending} pending</span>
                         ) : (
@@ -353,51 +353,6 @@ export default function AdminPage() {
           </div>
         </section>
 
-        <section className="card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
-          <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 19, margin: 0 }}>Join requests across teams</h2>
-          {JOIN_REQUESTS.map((r) => {
-            const team = TEAMS.find((t) => t.id === r.teamId);
-            const student = byId(r.studentId);
-            if (!team) return null;
-            return (
-              <div
-                key={r.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  flexWrap: "wrap",
-                  padding: "12px 14px",
-                  background: "var(--bone)",
-                  border: "1.5px solid var(--hair)",
-                  borderRadius: 14,
-                }}
-              >
-                <Avatar ini={student.initials} bg="var(--tint-clay)" s={38} />
-                <div style={{ flex: 1, minWidth: 160 }}>
-                  <b>{student.name}</b> <span style={{ color: "var(--muted)" }}>→ {team.name}</span>
-                  <div style={{ fontSize: 13, color: "var(--muted)" }}>
-                    {fmtOf(team).label} · {student.branch} · {student.phone}
-                  </div>
-                </div>
-                {r.status === "pending" ? (
-                  <span className="pill pill-temp">
-                    <Clock size={12} /> PENDING
-                  </span>
-                ) : r.status === "approved" ? (
-                  <span className="pill pill-active">
-                    <Check size={12} strokeWidth={3} /> APPROVED
-                  </span>
-                ) : (
-                  <span className="pill" style={{ background: "var(--danger)", color: "#fff" }}>
-                    <X size={12} strokeWidth={3} /> DECLINED
-                  </span>
-                )}
-              </div>
-            );
-          })}
-          <small className="note">Phones here are admin-only data (RLS). Captains only see requests for their own teams.</small>
-        </section>
 
         <section id="admin-fixtures" aria-label="Fixtures manager">
           <div className="admin-section-head">
@@ -473,11 +428,11 @@ export default function AdminPage() {
               </label>
               <label className="field">
                 <span className="lbl">SCORE - TEAM A</span>
-                <input className="input" value={fxScoreA} onChange={(e) => setFxScoreA(e.target.value)} placeholder="-" inputMode="numeric" aria-label="Score for team A" />
+                <input className="input" value={fxScoreA} onChange={(e) => setFxScoreA(e.target.value)} placeholder="-" inputMode="numeric" disabled={fxStatus === "scheduled"} aria-label="Score for team A" />
               </label>
               <label className="field">
                 <span className="lbl">SCORE - TEAM B</span>
-                <input className="input" value={fxScoreB} onChange={(e) => setFxScoreB(e.target.value)} placeholder="-" inputMode="numeric" aria-label="Score for team B" />
+                <input className="input" value={fxScoreB} onChange={(e) => setFxScoreB(e.target.value)} placeholder="-" inputMode="numeric" disabled={fxStatus === "scheduled"} aria-label="Score for team B" />
               </label>
               {fxTeams.length < 2 ? (
                 <p className="note" role="status" style={{ gridColumn: "1 / -1" }}>
@@ -525,10 +480,155 @@ export default function AdminPage() {
             })}
           </div>
           {visibleFixtures.length === 0 ? (
-            <p className="note" role="status">No fixtures here yet - create the first one above once two teams are registered.</p>
+            <p className="admin-fx-empty" role="status">No fixtures here yet — create the first one above once two teams are registered.</p>
           ) : null}
         </section>
 
+      </main>
+    </div>
+  );
+}
+
+/* ---------------- admin team detail ----------------
+   Full roster view for one registered team: captain contact (admin-only),
+   every squad member with phones, pending join requests, and fixtures
+   involving this team. Reached by clicking a team name in the table. */
+export function AdminTeamPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [authed] = useState(() => {
+    try { return sessionStorage.getItem("mlcoe-admin-auth") === "1"; } catch { return false; }
+  });
+  const team = TEAMS.find((t) => t.id === id);
+  const [allFixtures] = useState(loadFixtures);
+
+  if (!authed) return <Navigate to="/login?role=admin" replace />;
+  if (!team) return <Navigate to="/admin" replace />;
+
+  const fmt = fmtOf(team);
+  const captain = byId(team.captainId);
+  const joined = team.memberIds.length;
+  const full = joined >= fmt.squadSize || team.status === "full";
+  const pct = Math.min(100, Math.round((joined / Math.max(1, fmt.squadSize)) * 100));
+  const pending = JOIN_REQUESTS.filter((r) => r.teamId === team.id && r.status === "pending");
+  const decided = JOIN_REQUESTS.filter((r) => r.teamId === team.id && r.status !== "pending");
+  const teamFixtures = allFixtures.filter((f) => f.teamAId === team.id || f.teamBId === team.id);
+
+  return (
+    <div className="shell admin-page admin-team-shell">
+      <header className="admin-team-topbar">
+        <Link className="admin-team-back" to="/admin#admin-teams">&larr; All registered teams</Link>
+        <span className="admin-team-topbar-brand">
+          <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" />
+          <span>MLCOE <em>Sports</em></span>
+          <span className="admin-team-badge">ADMIN</span>
+        </span>
+        <button
+          type="button"
+          className="btn-o admin-team-logout"
+          onClick={() => { sessionStorage.removeItem("mlcoe-admin-auth"); navigate("/login?role=admin"); }}
+        >
+          Log out
+        </button>
+      </header>
+
+      <main className="maincol admin-team-main">
+        <section className="admin-team-hero" style={{ "--tint": `var(${fmt.tintVar})` } as CSSProperties} aria-labelledby="admin-team-title">
+          <div className="admin-team-disc" aria-hidden="true">{captain.initials}</div>
+          <div className="admin-team-hero-main">
+            <div className="admin-team-hero-pills">
+              <span className="pill pill-sport" style={{ background: `var(${fmt.tintVar})` }}>{fmt.sport.toUpperCase()}</span>
+              <span className="pill">{fmt.label.replace(`${fmt.sport} · `, "")}</span>
+              {full ? (
+                <span className="pill pill-active"><Check size={12} strokeWidth={3} /> SQUAD FULL</span>
+              ) : (
+                <span className="pill pill-forming">{fmt.squadSize - joined} SLOT{fmt.squadSize - joined === 1 ? "" : "S"} LEFT</span>
+              )}
+            </div>
+            <h1 id="admin-team-title">{team.name}</h1>
+            <p className="admin-team-sub">{team.branch} branch &middot; registered via the student portal</p>
+            <div className="admin-team-progress-row">
+              <div className="progress admin-team-progress" role="img" aria-label={`${joined} of ${fmt.squadSize} squad places filled`}>
+                <div style={{ width: `${pct}%` }} />
+              </div>
+              <b>{joined} / {fmt.squadSize} players</b>
+            </div>
+          </div>
+          <div className="admin-team-captain">
+            <Avatar ini={captain.initials} bg={`var(${fmt.tintVar})`} s={56} />
+            <div>
+              <div className="caplbl">CAPTAIN &middot; ADMIN CONTACT</div>
+              <div className="capname" style={{ fontSize: 17 }}>{captain.name}</div>
+              <div className="admin-team-phone">{captain.phone}</div>
+            </div>
+          </div>
+        </section>
+
+        <div className="admin-team-grid">
+          <section className="card admin-team-roster" aria-labelledby="admin-roster-title">
+            <h2 id="admin-roster-title">Squad roster ({joined})</h2>
+            {team.memberIds.map((mid) => {
+              const m = byId(mid);
+              return (
+                <div className="member-row" key={mid}>
+                  <Avatar ini={m.initials} bg={`var(${fmt.tintVar})`} s={40} />
+                  <div className="who">
+                    <span className="nm">
+                      {m.name} {mid === team.captainId ? <span style={{ color: "#b3540a", fontWeight: 800 }}>★ Captain</span> : null}
+                    </span>
+                    <span className="br">{m.branch} · {m.year} · Roll {m.roll}</span>
+                  </div>
+                  <span className="ph">{m.phone}</span>
+                </div>
+              );
+            })}
+            <p className="note">Phones are visible to admins and this team&rsquo;s captain only.</p>
+          </section>
+
+          <div className="admin-team-side">
+            <section className="card admin-team-side-card" aria-labelledby="admin-team-requests-title">
+              <h2 id="admin-team-requests-title">Join requests <span className="nav-badge">{pending.length}</span></h2>
+              {pending.length > 0 ? pending.map((r) => {
+                const s = byId(r.studentId);
+                return (
+                  <div className="member-row" key={r.id}>
+                    <Avatar ini={s.initials} bg="var(--tint-clay)" s={38} />
+                    <div className="who">
+                      <span className="nm">{s.name}</span>
+                      <span className="br">{s.branch} · {s.year}</span>
+                    </div>
+                    <span className="ph">{s.phone}</span>
+                  </div>
+                );
+              }) : (
+                <p className="note" style={{ margin: 0 }}>No pending requests for this team.</p>
+              )}
+              {decided.length > 0 ? (
+                <p className="note" style={{ margin: "10px 0 0" }}>{decided.length} decided request{decided.length === 1 ? "" : "s"} on record.</p>
+              ) : null}
+            </section>
+
+            <section className="card admin-team-side-card" aria-labelledby="admin-team-fixtures-title">
+              <h2 id="admin-team-fixtures-title">Fixtures</h2>
+              {teamFixtures.length > 0 ? teamFixtures.map((fx) => (
+                <div className="admin-team-fx" key={fx.id}>
+                  <div className="admin-fx-top">
+                    <span className="pill pill-sport" style={{ background: `var(${fmt.tintVar})` }}>{fx.stage.toUpperCase()}</span>
+                    <span className={`pill admin-fx-status--${fx.status}`}>{fx.status.toUpperCase()}</span>
+                  </div>
+                  <p className="admin-team-fx-match">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
+                  <p className="admin-fx-meta">
+                    {formatFixtureDate(fx.date)} &middot; {fx.venue || "Venue TBC"}
+                    {fx.scoreA || fx.scoreB ? <> &middot; <b style={{ color: "var(--ink)" }}>{fx.scoreA || "-"} – {fx.scoreB || "-"}</b></> : null}
+                  </p>
+                </div>
+              )) : (
+                <p className="note" style={{ margin: 0 }}>No fixtures yet for this team.</p>
+              )}
+              <Link className="btn-o admin-team-manage" to="/admin#admin-fixtures">Manage fixtures &rarr;</Link>
+            </section>
+          </div>
+        </div>
       </main>
     </div>
   );

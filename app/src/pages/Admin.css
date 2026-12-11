@@ -9,7 +9,7 @@
   margin: 8px 0 6px; color: var(--ink);
 }
 .admin-section-sub { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 44rem; }
-.admin-filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 18px 20px 0; }
+.admin-filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 18px 20px 16px; }
 .admin-filters .search-pill { flex: 1 1 220px; min-width: 0; width: auto; }
 .admin-filters select.search-pill { flex: 0 1 200px; width: auto; }
 .admin-page .table-card { padding: 0; }
@@ -63,8 +63,153 @@
   .admin-mobile-nav .chip { transition: none; }
 }
 
+/* ---------- team name link + row hover ---------- */
+.admin-team-link { color: var(--ink); font-weight: 800; text-decoration: none; text-underline-offset: 3px; }
+.admin-team-link:hover { color: var(--flame); text-decoration: underline; }
+.admin-page .teams-table tbody tr { transition: background-color .15s ease; }
+.admin-page .teams-table tbody tr:hover { background: #fffdf4; }
+
+/* ---------- admin team detail page ---------- */
+.shell.admin-team-shell { flex-direction: column; }
+.admin-team-roster .member-row .nm { white-space: nowrap; }
+.admin-team-topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 14px clamp(16px, 4vw, 32px);
+  background: var(--ink); color: #fff;
+  position: sticky; top: 0; z-index: 30;
+}
+.admin-team-back {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px;
+  background: var(--paper); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--canary-deep);
+  font: 800 12.5px var(--font-display); letter-spacing: .06em; text-transform: uppercase;
+  text-decoration: none;
+  transition: translate .16s ease, box-shadow .16s ease;
+}
+.admin-team-back:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--canary-deep); }
+.admin-team-topbar-brand { display: inline-flex; align-items: center; gap: 12px; font: 800 17px var(--font-display); }
+.admin-team-topbar-brand img { height: 42px; width: auto; background: var(--paper); border-radius: 9px; padding: 4px 7px; }
+.admin-team-topbar-brand em { font-family: var(--font-accent); font-style: italic; font-weight: 700; color: var(--canary); }
+.admin-team-badge {
+  background: var(--danger); color: #fff;
+  font-size: 11px; font-weight: 800; letter-spacing: 1px;
+  padding: 3px 11px; border-radius: 999px;
+}
+.admin-team-logout { min-height: 44px; flex: none; }
+
+.admin-team-main { width: 100%; }
+.admin-team-hero {
+  --tint: var(--tint-sand);
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-wrap: wrap; align-items: center; gap: clamp(18px, 3vw, 32px);
+  padding: clamp(22px, 3.4vw, 36px);
+  background: linear-gradient(120deg, var(--tint) 0%, #fffdf6 72%);
+  border: 2.5px solid var(--ink); border-radius: 22px;
+  box-shadow: 7px 7px 0 var(--ink);
+}
+.admin-team-hero::before {
+  content: ""; position: absolute; inset: -60%; z-index: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgb(255 255 255 / .4) 0deg 6deg, transparent 6deg 12deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 30%, transparent 68%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 30%, transparent 68%);
+}
+.admin-team-disc {
+  position: relative; z-index: 1; flex: none;
+  width: 124px; height: 124px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--paper); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink);
+  font: 800 38px var(--font-display); transform: rotate(-4deg);
+}
+.admin-team-hero-main { position: relative; z-index: 1; flex: 1 1 320px; min-width: 0; }
+.admin-team-hero-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-team-hero h1 {
+  margin: 12px 0 6px;
+  font: 800 clamp(32px, 4.6vw, 52px)/1.02 var(--font-display);
+  letter-spacing: -.02em; text-transform: uppercase; color: var(--ink);
+}
+.admin-team-sub { margin: 0; color: #57505f; font-size: 16px; font-weight: 600; }
+.admin-team-progress-row { display: flex; align-items: center; gap: 14px; margin-top: 18px; max-width: 520px; }
+.admin-team-progress { flex: 1; height: 16px; }
+.admin-team-captain {
+  position: relative; z-index: 1; flex: none;
+  display: flex; align-items: center; gap: 14px;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--ink); padding: 16px 20px;
+  transform: rotate(1.2deg);
+}
+.admin-team-captain .capname { font-size: 17px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+.admin-team-captain .caplbl { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--muted); }
+.admin-team-phone { font-weight: 800; margin-top: 2px; }
+.admin-team-grid {
+  display: grid; grid-template-columns: 1.15fr .85fr; gap: 20px; align-items: start;
+}
+.admin-team-roster, .admin-team-side-card { padding: 22px; }
+.admin-team-roster h2, .admin-team-side-card h2 {
+  font-family: var(--font-display); font-weight: 800; font-size: 20px; margin: 0 0 10px;
+  display: flex; align-items: center; gap: 10px;
+}
+.admin-team-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.admin-team-fx { padding: 12px 0; border-top: 1.5px solid var(--hair); }
+.admin-team-fx:first-of-type { border-top: 0; padding-top: 2px; }
+.admin-team-fx-match { margin: 8px 0 2px; font: 800 17px/1.3 var(--font-display); color: var(--ink); }
+.admin-team-fx-match em { font-family: var(--font-accent); font-style: italic; font-weight: 700; color: var(--flame); }
+.admin-team-manage { margin-top: 14px; align-self: flex-start; }
+@media (prefers-reduced-motion: no-preference) {
+  .admin-team-hero::before { animation: adminBurstSpin 36s linear infinite; }
+}
+@keyframes adminBurstSpin { to { transform: rotate(360deg); } }
+@media (max-width: 900px) {
+  .admin-team-grid { grid-template-columns: 1fr; }
+  .admin-team-disc { width: 96px; height: 96px; font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-team-back { transition: none; }
+}
+
 @media (max-width: 700px) {
   .admin-fx-grid { grid-template-columns: 1fr; }
   .admin-fx-list { grid-template-columns: 1fr; }
   .admin-fx-actions .btn-p, .admin-fx-actions .btn-o { flex: 1 1 100%; }
+}
+
+/* ---------- optimization pass ---------- */
+.admin-page section[id] { scroll-margin-top: 20px; }
+.admin-page table.students { font-size: 14.5px; }
+.admin-page table.students td { padding: 12px 14px; }
+.admin-nowwrap { white-space: nowrap; }
+.admin-fx-empty {
+  margin: 0; padding: 22px 18px; text-align: center;
+  background: #fff; border: 2px dashed var(--hair-strong); border-radius: 14px;
+  color: var(--muted); font-weight: 600;
+}
+@media (max-width: 1150px) {
+  /* phone numbers stay in the captain request cards; hide the column
+     so the remaining table columns never squeeze/wrap on laptops */
+  .admin-page .teams-table th:nth-child(4),
+  .admin-page .teams-table td:nth-child(4) { display: none; }
+}
+@media (max-width: 980px) {
+  .admin-page section[id] { scroll-margin-top: 128px; }
+}
+@media (max-width: 760px) {
+  .admin-page .stats-row { display: grid; grid-template-columns: 1fr 1fr; }
+  .admin-filters select.search-pill { flex: 1 1 100%; }
+  /* Teams table becomes stacked label/value cards — no sideways scroll */
+  .admin-page .teams-table { min-width: 0; }
+  .admin-page .teams-table thead { display: none; }
+  .admin-page .teams-table tr { display: block; padding: 10px 0 12px; border-top: 1.5px solid var(--hair); }
+  .admin-page .teams-table tr:first-child { border-top: 0; }
+  .admin-page .teams-table td {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    border-top: 0; padding: 7px 16px;
+  }
+  .admin-page .teams-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); flex: none;
+  }
+  .admin-page .teams-table td:first-child { display: block; padding: 4px 16px 8px; }
+  .admin-page .teams-table td:first-child .mut { margin-top: 2px; }
+  .admin-page .teams-table td[data-label="Squad"] .mut { margin-top: 0 !important; white-space: nowrap; }
+  .admin-page .teams-table .progress { flex: none; }
 }

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { SPORT_FORMATS, TEAMS, byId, fmtOf } from '../data/mock';
-import { fixtureStatusLabel, fixturesForSport, formatFixtureDate, loadFixtures, teamName } from '../data/fixtures';
+import { SPORT_FORMATS } from '../data/mock';
+import { fixturesForSport, formatFixtureDate, loadFixtures, teamName } from '../data/fixtures';
 import '../landing/landing.css';
 import './SportPage.css';
 
@@ -12,60 +12,60 @@ gsap.registerPlugin(ScrollTrigger);
 /* Public sport page data - mirrors the landing lineup in LandingPage.tsx.
    Keep name/tagline/detail/squad/color in sync with the landing cards. */
 interface SportMeta {
-  name: string; tagline: string; detail: string; squad: string;
+  name: string; tagline: string; detail: string; squad: string; about: string;
   img: string; color: string; rot: number; rules: string[];
 }
 const SPORT_META: Record<string, SportMeta> = {
-  football: { name: 'Football', tagline: 'The beautiful game', detail: '11-a-side', squad: 'Squad of 15', img: '/sports/football.webp', color: '#bfe0ff', rot: -3, rules: [
+  football: { name: 'Football', tagline: 'The beautiful game', detail: '11-a-side', squad: 'Squad of 15', about: 'Full-pitch 11-a-side football - ninety minutes of pressing, passing moves and finishes in front of goal. Branch squads of fifteen battle through league rounds and knockouts to reach the final.', img: '/sports/football.webp', color: '#bfe0ff', rot: -3, rules: [
     '11 players per side on the field; squads carry 15 for the fest.',
     'Score by getting the ball into the opposition goal - most goals at full time wins.',
     'No deliberate handball. Fouls give free-kicks; serious fouls can mean a red card.',
     'Standard laws apply, including offside in the attacking half.',
     'Match duration, substitutions and tie-breakers are confirmed by the organisers before kickoff.',
   ] },
-  cricket: { name: 'Cricket', tagline: 'Bat. Ball. Glory.', detail: '11-a-side', squad: 'Squad of 15', img: '/sports/cricket.webp', color: '#ffe49a', rot: 2, rules: [
+  cricket: { name: 'Cricket', tagline: 'Bat. Ball. Glory.', detail: '11-a-side', squad: 'Squad of 15', about: 'Limited-overs cricket where one side piles up runs while the other hunts wickets. With batting and bowling squads of fifteen, every over swings the momentum in this game of patience and power.', img: '/sports/cricket.webp', color: '#ffe49a', rot: 2, rules: [
     '11 players per side; squads carry 15 for the fest.',
     'Batting team scores runs, bowling team defends its wickets - most runs wins.',
     'Limited-overs format. Overs per match are confirmed by the organisers.',
     'Standard laws apply, including no-balls, wides and LBW decisions by the umpire.',
     'Teams must report in full kit at the toss time shared in the fixtures.',
   ] },
-  volleyball: { name: 'Volleyball', tagline: 'Six up. All heart.', detail: '6-a-side', squad: 'Squad of 12', img: '/sports/volleyball.webp', color: '#ffb59d', rot: -2, rules: [
+  volleyball: { name: 'Volleyball', tagline: 'Six up. All heart.', detail: '6-a-side', squad: 'Squad of 12', about: 'Six-a-side volleyball built on serve, set and spike. Every rally scores a point, rotations keep everyone involved, and matches are decided over the best of three sets.', img: '/sports/volleyball.webp', color: '#ffb59d', rot: -2, rules: [
     '6 players on court per team; squads carry 12 for the fest.',
     'Rally scoring - every rally earns a point. Sets are to 25 points (decider to 15).',
     'A team gets a maximum of three touches to send the ball over the net.',
     'Rotation is compulsory every time your team wins back the serve.',
     'Serve faults, net touches and centre-line faults follow standard volleyball rules.',
   ] },
-  kabaddi: { name: 'Kabaddi', tagline: 'One breath. One raid.', detail: '7 on court', squad: 'Squad of 12', img: '/sports/kabaddi.webp', color: '#ffc9d9', rot: 3, rules: [
+  kabaddi: { name: 'Kabaddi', tagline: 'One breath. One raid.', detail: '7 on court', squad: 'Squad of 12', about: "India's own contact sport - one raider crosses into enemy territory chanting kabaddi in a single breath while seven defenders chain together to stop him. One touch, one escape, one point at a time.", img: '/sports/kabaddi.webp', color: '#ffc9d9', rot: 3, rules: [
     '7 players on court per team; squads carry 12 for the fest.',
     'The raider must chant "kabaddi kabaddi" in a single breath while crossing into the opposition half.',
     'Touch a defender and return to your half safely to score. Get caught and the defence scores.',
     'Defenders must form a chain by holding hands while tackling the raider.',
     'One empty raid in a row earns nothing - play passive and the umpire calls it.',
   ] },
-  'kho-kho': { name: 'Kho-Kho', tagline: 'Chase. Dodge. Repeat.', detail: '9 on court', squad: 'Squad of 12', img: '/sports/kho-kho.webp', color: '#b9efd2', rot: -3, rules: [
+  'kho-kho': { name: 'Kho-Kho', tagline: 'Chase. Dodge. Repeat.', detail: '9 on court', squad: 'Squad of 12', about: "Traditional Indian tag sport where nine chasers sit in a line relaying the call of 'kho' to set each other loose. Defenders dart in batches of three, dodging every tag until the turn ends.", img: '/sports/kho-kho.webp', color: '#b9efd2', rot: -3, rules: [
     '9 chasers on court per turn; squads carry 12 for the fest.',
     'Chasers sit in alternate directions and relay the next chaser with a "kho" and a tap.',
     'Defenders enter in batches of three and dodge to survive the turn.',
     'An active chaser may not cross the central lane except through a kho.',
     'Tagging all defenders ends the turn early - turns alternate between chasing and defending.',
   ] },
-  badminton: { name: 'Badminton', tagline: 'Fast hands win it.', detail: 'Single · Double · Mixed', squad: 'Pairs for doubles', img: '/sports/badminton.webp', color: '#d9ccff', rot: 2, rules: [
+  badminton: { name: 'Badminton', tagline: 'Fast hands win it.', detail: 'Single · Double · Mixed', squad: 'Pairs for doubles', about: 'The fastest racket sport on earth - explosive smashes, deceptive drops and lightning net play across singles, doubles and mixed doubles. Every rally scores, and every point is fought for.', img: '/sports/badminton.webp', color: '#d9ccff', rot: 2, rules: [
     'Formats: singles, doubles and mixed doubles - bring your partner for the doubles events.',
     'Rally scoring to 21 points; matches are best of 3 games.',
     'Serve diagonally into the correct service box, shuttle below waist height at contact.',
     'A fault if the shuttle lands out, hits the net and drops, or is struck twice.',
     'Players change ends between games; the decider switches at 11 points.',
   ] },
-  'table-tennis': { name: 'Table Tennis', tagline: 'Blink and miss it.', detail: 'Single · Double · Mixed', squad: 'Pairs for doubles', img: '/sports/table-tennis.webp', color: '#a8e6f5', rot: -2, rules: [
+  'table-tennis': { name: 'Table Tennis', tagline: 'Blink and miss it.', detail: 'Single · Double · Mixed', squad: 'Pairs for doubles', about: 'Blink-and-miss-it table tennis where spin, speed and reflexes decide rallies in seconds. Singles and doubles are played over quick-fire games to eleven points.', img: '/sports/table-tennis.webp', color: '#a8e6f5', rot: -2, rules: [
     'Formats: singles, doubles and mixed doubles - bring your partner for the doubles events.',
     'Games are to 11 points; matches are best of 5 games unless announced otherwise.',
     'Serve alternates every 2 points. In doubles, serve diagonally across the table.',
     'Let the ball bounce once on your side before hitting it - no volleying.',
     'White edges and corners are in. A ball touching the net cord on serve is a let and is re-served.',
   ] },
-  chess: { name: 'Chess', tagline: 'Every move matters.', detail: 'Single entry', squad: 'One board, one brain', img: '/sports/chess.webp', color: '#d8dbe8', rot: 3, rules: [
+  chess: { name: 'Chess', tagline: 'Every move matters.', detail: 'Single entry', squad: 'One board, one brain', about: 'One board, one brain, sixty-four squares of pure strategy. Every move matters in this battle of wits, played under standard FIDE laws with a clock once the round begins.', img: '/sports/chess.webp', color: '#d8dbe8', rot: 3, rules: [
     'Single entry - one player, one board, one brain.',
     'Standard FIDE laws of chess apply, including touch-move.',
     'Clock format (rapid or classical) is confirmed by the organisers before round one.',
@@ -73,12 +73,6 @@ const SPORT_META: Record<string, SportMeta> = {
     'Arrive before your round starts - a late arrival can forfeit the game by organiser ruling.',
   ] },
 };
-
-const STAGES = [
-  { stage: 'Qualifiers', when: 'Day 01–02 · Date & venue TBC' },
-  { stage: 'Semi-finals', when: 'Day 03 · Date & venue TBC' },
-  { stage: 'The Final', when: 'Day 04 · Date & venue TBC' },
-];
 
 export default function SportPage() {
   const { slug = '' } = useParams();
@@ -152,9 +146,15 @@ export default function SportPage() {
 
   if (!meta) return <Navigate to="/" replace />;
 
-  const teams = TEAMS.filter(t => fmtOf(t).sport === meta.name);
-  const sportFixtures = fixturesForSport(allFixtures, meta.name);
   const formats = SPORT_FORMATS.filter(f => f.sport === meta.name);
+  const sportFixtures = fixturesForSport(allFixtures, meta.name);
+  const liveFixtures = sportFixtures.filter((f) => f.status === 'live');
+  const recentFixtures = sportFixtures.filter((f) => f.status === 'completed');
+  const upcomingFixtures = sportFixtures.filter((f) => f.status === 'scheduled');
+  const nextUp = upcomingFixtures[0];
+  const categories = formats.length > 1
+    ? formats.map((f) => f.label.replace(`${meta.name} · `, '')).join(' · ')
+    : formats[0]?.kind === 'single' ? 'Individual entry' : 'Team event';
   const ticker = `${meta.name} ★ ${meta.tagline} ★ `.repeat(4);
 
   return (
@@ -192,7 +192,7 @@ export default function SportPage() {
             </ul>
             <div className="sportpage-hero-cta sportpage-stagger">
               <Link className="sportpage-btn sportpage-btn--primary" to={`/login?next=${encodeURIComponent(`/app?sport=${meta.name}`)}`}>Log in <span aria-hidden="true">&rarr;</span></Link>
-              <a className="sportpage-btn sportpage-btn--ghost" href="#teams">See registered teams <span aria-hidden="true">&darr;</span></a>
+              <a className="sportpage-btn sportpage-btn--ghost" href="#live">See live score <span aria-hidden="true">&darr;</span></a>
             </div>
             <p className="sportpage-hero-note sportpage-stagger">Login is only for students who want to participate, form a team, or create one - everything here is open to browse.</p>
           </div>
@@ -209,84 +209,129 @@ export default function SportPage() {
       </section>
 
       <main>
-        {/* ================= REGISTERED TEAMS ================= */}
-        <section id="teams" className="sportpage-section" aria-labelledby="sportpage-teams-title">
+        {/* ================= ABOUT THE SPORT ================= */}
+        <section id="about" className="sportpage-section" aria-labelledby="sportpage-about-title">
+          <div className="section-wrap">
+            <div className="sportpage-about-grid reveal-item">
+              <div>
+                <p className="section-kicker">About the sport / 01</p>
+                <h2 id="sportpage-about-title">All about <em>{meta.name}.</em></h2>
+                <p className="sportpage-about-copy">{meta.about}</p>
+                <p className="sportpage-about-copy">Squads are formed branch-wise at MLCOE Sports Fest — captains pick their players, teams register through login, and the organisers draw the fixtures once entries close.</p>
+              </div>
+              <div className="sportpage-fact-grid">
+                <div className="sportpage-fact"><span className="sportpage-fact-label">Format</span><strong>{meta.detail}</strong></div>
+                <div className="sportpage-fact"><span className="sportpage-fact-label">Squad</span><strong>{meta.squad}</strong></div>
+                <div className="sportpage-fact"><span className="sportpage-fact-label">Categories</span><strong>{categories}</strong></div>
+                <div className="sportpage-fact"><span className="sportpage-fact-label">Entry</span><strong>Branch teams via login</strong></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ================= LIVE SCORE ================= */}
+        <section id="live" className="sportpage-section sportpage-section--tint" aria-labelledby="sportpage-live-title">
           <div className="section-wrap">
             <div className="section-heading">
               <div>
-                <p className="section-kicker">Registered teams / 01</p>
-                <h2 id="sportpage-teams-title">On the <em>teamsheet.</em></h2>
+                <p className="section-kicker">Live score / 02</p>
+                <h2 id="sportpage-live-title">Happening <em>now.</em></h2>
               </div>
-              <p className="sportpage-count"><strong>{teams.length}</strong> {teams.length === 1 ? 'team' : 'teams'} registered</p>
+              <p>Live matches score here the moment they&rsquo;re played — refresh the page for the latest.</p>
             </div>
-            {teams.length > 0 ? (
-              <div className="sportpage-team-grid">
-                {teams.map((team, i) => {
-                  const fmt = fmtOf(team);
-                  const pct = Math.min(100, Math.round((team.memberIds.length / fmt.squadSize) * 100));
-                  return (
-                    <article className="sportpage-team-card reveal-item" key={team.id} style={{ '--tilt': `${i % 2 ? 1.2 : -1.2}deg` } as React.CSSProperties}>
-                      <div className="sportpage-team-top">
-                        <span className="sportpage-branch">{team.branch}</span>
-                        <span className={`sportpage-status ${team.status === 'full' ? 'is-full' : ''}`}>{team.status === 'full' ? 'Squad full' : 'Forming'}</span>
-                      </div>
-                      <h3>{team.name}</h3>
-                      <p className="sportpage-team-meta">{fmt.label.replace(`${meta.name} · `, '')} &middot; Captain: {byId(team.captainId).name}</p>
-                      <div className="sportpage-progress" role="img" aria-label={`${team.memberIds.length} of ${fmt.squadSize} squad places filled`}>
-                        <span style={{ width: `${pct}%` }} />
-                      </div>
-                      <p className="sportpage-team-count">{team.memberIds.length} / {fmt.squadSize} players {team.status === 'full' ? '· locked in' : '· spots open'}</p>
-                    </article>
-                  );
-                })}
+            {liveFixtures.length > 0 ? (
+              <div className="sportpage-live-list">
+                {liveFixtures.map((fx) => (
+                  <article className="sportpage-live-card reveal-item" key={fx.id}>
+                    <div className="sportpage-live-top">
+                      <span className="sportpage-live-pill"><span className="sportpage-live-dot" aria-hidden="true" /> LIVE &middot; {fx.stage}</span>
+                      <span className="sportpage-live-venue">{formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}</span>
+                    </div>
+                    <div className="sportpage-live-score">
+                      <span className="sportpage-live-team">{teamName(fx.teamAId)}</span>
+                      <span className="sportpage-live-nums">{fx.scoreA || '—'}<em>–</em>{fx.scoreB || '—'}</span>
+                      <span className="sportpage-live-team sportpage-live-team--right">{teamName(fx.teamBId)}</span>
+                    </div>
+                  </article>
+                ))}
               </div>
             ) : (
-              <div className="sportpage-empty reveal-item">
-                <p className="sportpage-empty-title">No {meta.name} teams registered yet</p>
-                <p>Be the first captain to form one - log in, tap Create team, and your squad goes straight onto this teamsheet.</p>
-                <Link className="sportpage-btn sportpage-btn--primary" to={`/login?next=${encodeURIComponent(`/app/create?sport=${meta.name}`)}`}>Log in to create a team <span aria-hidden="true">&rarr;</span></Link>
+              <div className="sportpage-empty-state reveal-item">
+                <p className="sportpage-empty-title">No live {meta.name} match right now</p>
+                <p>{nextUp
+                  ? <>Next up: <b>{teamName(nextUp.teamAId)} vs {teamName(nextUp.teamBId)}</b> &middot; {formatFixtureDate(nextUp.date)} &middot; {nextUp.venue || 'Venue TBC'}.</>
+                  : 'Fixtures are drawn once teams register — check Upcoming matches below.'}</p>
               </div>
             )}
           </div>
         </section>
 
-        {/* ================= FIXTURES ================= */}
-        <section className="sportpage-section sportpage-section--tint" aria-labelledby="sportpage-fixtures-title">
+        {/* ================= RECENT MATCHES ================= */}
+        <section id="recent" className="sportpage-section" aria-labelledby="sportpage-recent-title">
           <div className="section-wrap">
             <div className="section-heading">
               <div>
-                <p className="section-kicker">Fixtures / 02</p>
-                <h2 id="sportpage-fixtures-title">Road to the <em>final.</em></h2>
+                <p className="section-kicker">Recent matches / 03</p>
+                <h2 id="sportpage-recent-title">Latest <em>results.</em></h2>
               </div>
-              <p>{sportFixtures.length > 0
-                ? 'Fixtures are drawn by the organisers - dates, venues and scores update here as matches are played.'
-                : 'Dates & venue drop here once announced - the match-ups line up as soon as teams register.'}</p>
+              <p>Completed matches with final scores, newest first.</p>
             </div>
-            {sportFixtures.length > 0 && (
-              <div className="sportpage-match-grid">
-                {sportFixtures.map((fx, i) => (
-                  <article className="sportpage-match reveal-item" key={fx.id}>
-                    <p className="sportpage-match-tag">{fx.stage} &middot; Match 0{i + 1} &middot; {fixtureStatusLabel(fx.status)}</p>
-                    <p className="sportpage-match-teams">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
-                    <p className="sportpage-match-meta">
-                      {formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}
-                      {fx.scoreA || fx.scoreB ? <> &middot; <b>{fx.scoreA || '-'} – {fx.scoreB || '-'}</b></> : null}
-                    </p>
-                  </article>
-                ))}
+            {recentFixtures.length > 0 ? (
+              <div className="sportpage-result-list">
+                {recentFixtures.map((fx) => {
+                  const a = Number(fx.scoreA); const b = Number(fx.scoreB);
+                  const drawn = !fx.scoreA || !fx.scoreB || Number.isNaN(a) || Number.isNaN(b) || a === b;
+                  const winner = drawn ? null : teamName(a > b ? fx.teamAId : fx.teamBId);
+                  const loser = drawn ? null : teamName(a > b ? fx.teamBId : fx.teamAId);
+                  return (
+                    <article className="sportpage-result-row reveal-item" key={fx.id}>
+                      <span className="sportpage-result-date">{formatFixtureDate(fx.date)}</span>
+                      <p className="sportpage-result-teams">
+                        {drawn ? <>{teamName(fx.teamAId)} <em>drew</em> {teamName(fx.teamBId)}</> : <><b>{winner}</b> <em>def.</em> {loser}</>}
+                        <span className="sportpage-result-score">{fx.scoreA || '—'}–{fx.scoreB || '—'}</span>
+                      </p>
+                      <span className="sportpage-result-venue">{fx.venue || 'Venue TBC'}</span>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="sportpage-empty-state reveal-item">
+                <p className="sportpage-empty-title">No completed matches yet</p>
+                <p>Results land here as soon as {meta.name} matches are played.</p>
               </div>
             )}
-            <ol className="sportpage-stages">
-              {STAGES.map(({ stage, when }, i) => (
-                <li className="sportpage-stage reveal-item" key={stage}>
-                  <span className="sportpage-stage-num">0{i + 1}</span>
-                  <strong>{stage}</strong>
-                  <span className="sportpage-stage-when">{when}</span>
-                </li>
-              ))}
-            </ol>
-            {sportFixtures.length === 0 && (
-              <p className="sportpage-fixture-note reveal-item">No fixtures yet - match-ups are drawn once teams register for {meta.name}.</p>
+          </div>
+        </section>
+
+        {/* ================= UPCOMING MATCHES ================= */}
+        <section id="upcoming" className="sportpage-section sportpage-section--tint" aria-labelledby="sportpage-upcoming-title">
+          <div className="section-wrap">
+            <div className="section-heading">
+              <div>
+                <p className="section-kicker">Upcoming matches / 04</p>
+                <h2 id="sportpage-upcoming-title">Coming <em>up.</em></h2>
+              </div>
+              <p>Scheduled fixtures - dates and venues are confirmed by the organisers in Match Control.</p>
+            </div>
+            {upcomingFixtures.length > 0 ? (
+              <div className="sportpage-upcoming-list">
+                {upcomingFixtures.map((fx) => {
+                  const fmt = SPORT_FORMATS.find((f) => f.code === fx.formatCode);
+                  return (
+                    <article className="sportpage-upcoming-row reveal-item" key={fx.id}>
+                      <span className="pill pill-sport" style={{ background: fmt ? `var(${fmt.tintVar})` : 'var(--bone)' }}>{fx.stage.toUpperCase()}</span>
+                      <p className="sportpage-upcoming-teams">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
+                      <span className="sportpage-upcoming-meta">{formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}</span>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="sportpage-empty-state reveal-item">
+                <p className="sportpage-empty-title">Nothing scheduled yet</p>
+                <p>Upcoming {meta.name} fixtures will appear here once organisers draw the match-ups.</p>
+              </div>
             )}
           </div>
         </section>
@@ -296,7 +341,7 @@ export default function SportPage() {
           <div className="section-wrap">
             <div className="section-heading">
               <div>
-                <p className="section-kicker">Rules of the game / 03</p>
+                <p className="section-kicker">Rules of the game / 05</p>
                 <h2 id="sportpage-rules-title">Know the <em>rules.</em></h2>
               </div>
               <p>The essentials for {meta.name} at MLCOE Sports Fest - full rulebook shared with captains at the managers&rsquo; meet.</p>
