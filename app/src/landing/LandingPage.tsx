@@ -7,15 +7,20 @@ import './landing.css';
 
 gsap.registerPlugin(ScrollTrigger);
 const sports = [
-  ['Football', '11-a-side', 'Squad of 15', 'sky', '/sports/football.png'],
-  ['Cricket', '11-a-side', 'Squad of 15', 'sand', '/sports/cricket.png'],
-  ['Volleyball', '6-a-side', 'Squad of 12', 'clay', '/sports/volleyball.png'],
-  ['Kabaddi', '7 on court', 'Squad of 12', 'clay', '/sports/kabaddi.png'],
-  ['Kho-Kho', '9 on court', 'Squad of 12', 'pitch', '/sports/kho-kho.png'],
-  ['Badminton', 'Single · Double · Mixed', 'Pairs for doubles', 'pitch', '/sports/badminton.png'],
-  ['Table Tennis', 'Single · Double · Mixed', 'Pairs for doubles', 'sky', '/sports/table-tennis.png'],
-  ['Chess', 'Single entry', 'One board, one brain', 'sand', '/sports/chess.png'],
+  ['Football', '11-a-side', 'Squad of 15', 'sky', '/sports/football.png', 'The beautiful game'],
+  ['Cricket', '11-a-side', 'Squad of 15', 'sand', '/sports/cricket.png', 'Bat. Ball. Glory.'],
+  ['Volleyball', '6-a-side', 'Squad of 12', 'clay', '/sports/volleyball.png', 'Six up. All heart.'],
+  ['Kabaddi', '7 on court', 'Squad of 12', 'clay', '/sports/kabaddi.png', 'One breath. One raid.'],
+  ['Kho-Kho', '9 on court', 'Squad of 12', 'pitch', '/sports/kho-kho.png', 'Chase. Dodge. Repeat.'],
+  ['Badminton', 'Single · Double · Mixed', 'Pairs for doubles', 'pitch', '/sports/badminton.png', 'Fast hands win it.'],
+  ['Table Tennis', 'Single · Double · Mixed', 'Pairs for doubles', 'sky', '/sports/table-tennis.png', 'Blink and miss it.'],
+  ['Chess', 'Single entry', 'One board, one brain', 'sand', '/sports/chess.png', 'Every move matters.'],
 ];
+/* Poster pastel per sport — keep in sync with the nth-child tints in landing.css */
+const SPORT_ART_COLORS: Record<string, string> = {
+  Football: '#bfe0ff', Cricket: '#ffe49a', Volleyball: '#ffb59d', Kabaddi: '#ffc9d9',
+  'Kho-Kho': '#b9efd2', Badminton: '#d9ccff', 'Table Tennis': '#a8e6f5', Chess: '#d8dbe8',
+};
 const days = [['Day 01', 'Opening + Cricket & Football qualifiers'], ['Day 02', 'Kabaddi + Badminton'], ['Day 03', 'Semi-finals'], ['Day 04', 'The finals']];
 
 
@@ -51,6 +56,38 @@ export default function LandingPage() {
     return () => { active = false; ctx.revert(); };
   }, []);
   useEffect(() => { if (paused) entrance.current?.pause(); else entrance.current?.resume(); }, [paused]);
+  /* Athlete parallax inside sport cards (fine pointer, motion allowed).
+     Writes --px/--py custom props only — never touches transforms GSAP owns. */
+  useEffect(() => {
+    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    const cards = root.current?.querySelectorAll<HTMLElement>('.sport-card');
+    if (!cards?.length) return;
+    const cleanups: Array<() => void> = [];
+    cards.forEach(card => {
+      const onMove = (e: PointerEvent) => {
+        if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+        if (root.current?.classList.contains('paused')) return;
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--px', (((e.clientX - r.left) / r.width) - .5).toFixed(3));
+        card.style.setProperty('--py', (((e.clientY - r.top) / r.height) - .5).toFixed(3));
+      };
+      const onLeave = () => { card.style.setProperty('--px', '0'); card.style.setProperty('--py', '0'); };
+      card.addEventListener('pointermove', onMove);
+      card.addEventListener('pointerleave', onLeave);
+      cleanups.push(() => { card.removeEventListener('pointermove', onMove); card.removeEventListener('pointerleave', onLeave); });
+    });
+    return () => cleanups.forEach(fn => fn());
+  }, []);
+  /* Public sport-details dialog: browsing needs no account; the login CTA
+     inside it is only for players who want to join/form a team. */
+  const [selectedSport, setSelectedSport] = useState<number | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (selectedSport !== null && !dialog.open) dialog.showModal();
+    if (selectedSport === null && dialog.open) dialog.close();
+  }, [selectedSport]);
   return <div ref={root} className={`landing ${paused ? 'paused' : ''}`}>
     <section className="landing-hero" aria-labelledby="hero-title">
       <ShaderSkyCanvas paused={paused}/>
@@ -60,10 +97,104 @@ export default function LandingPage() {
       <a className="scroll-cue" href="#sports">SCROLL TO EXPLORE <span>↓</span></a><button className="motion-toggle" type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play motion' : 'Pause motion'} aria-pressed={paused}>{paused ? '▶' : 'Ⅱ'}<span>{paused ? 'Play' : 'Pause'} motion</span></button>
     </section>
     <div className="marquee" aria-label="Football, cricket, volleyball, kabaddi, kho-kho, badminton, table tennis, chess"><div className="marquee-track"><span>FOOTBALL ★ CRICKET ★ VOLLEYBALL ★ KABADDI ★ KHO-KHO ★ BADMINTON ★ TABLE TENNIS ★ CHESS ★ &nbsp;</span><span aria-hidden="true">FOOTBALL ★ CRICKET ★ VOLLEYBALL ★ KABADDI ★ KHO-KHO ★ BADMINTON ★ TABLE TENNIS ★ CHESS ★ &nbsp;</span></div></div>
-    <main><section id="sports" className="sports-section section-wrap reveal-section"><div className="section-heading"><div><p className="section-kicker">THE LINEUP / 01</p><h2>Pick your<br/><em>battleground.</em></h2></div><p>Eight sports. Plenty of reasons to show up. Find your game and bring your people.</p></div><div className="sports-grid">{sports.map(([name, detail, squad, tint, img], i) => <article className="sport-card reveal-item" key={name}><div className={`sport-art tint-${tint}`}><span>0{i + 1} / 08</span><img src={img} alt={`${name} illustration`} /></div><div className="sport-info"><h3>{name}</h3><div><span>{detail}</span><span>{squad}</span></div></div></article>)}</div></section>
+    <main>
+      <section id="sports" className="sports-section reveal-section" aria-labelledby="sports-heading">
+        <span className="sports-star sports-star--one" aria-hidden="true">&#10022;</span>
+        <span className="sports-star sports-star--two" aria-hidden="true">&#10022;</span>
+        <span className="sports-cloud sports-cloud--one" aria-hidden="true" />
+        <span className="sports-cloud sports-cloud--two" aria-hidden="true" />
+        <span className="sports-orbit" aria-hidden="true">
+          <svg viewBox="0 0 120 120" focusable="false">
+            <defs><path id="sports-orbit-circle" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" /></defs>
+            <text textLength={274} lengthAdjust="spacingAndGlyphs"><textPath href="#sports-orbit-circle">PICK YOUR GAME &#9733; SPORTS FEST &#9733; </textPath></text>
+          </svg>
+          <span className="sports-orbit-core">&#10022;</span>
+        </span>
+        <div className="section-wrap sports-inner">
+          <div className="section-heading sports-heading">
+            <div>
+              <p className="section-kicker"><span aria-hidden="true">&#10022;</span> The lineup / 01</p>
+              <h2 id="sports-heading">Pick your<br/><em>battleground.</em></h2>
+            </div>
+            <div className="sports-heading-side">
+              <p>Eight sports. Plenty of reasons to show up. Find your game and bring your people.</p>
+            </div>
+          </div>
+          <div className="sports-grid">
+            {sports.map(([name, detail, squad, tint, img, tagline], i) => (
+              <article className="sport-card reveal-item" key={name}>
+                <button type="button" className="sport-card-link" aria-haspopup="dialog" aria-label={`View ${name} details`} onClick={() => setSelectedSport(i)}>
+                <div className="sport-card-inner">
+                  <div className={`sport-art tint-${tint}`}>
+                    <span className="sport-num-chip" aria-hidden="true">{`0${i + 1}`}</span>
+                    <span className="sport-ghost-num" aria-hidden="true">{`0${i + 1}`}</span>
+                    <span className="sport-corner-star" aria-hidden="true">&#10022;</span>
+                    <img src={img} alt={`${name} illustration`} loading="lazy" />
+                  </div>
+                  <div className="sport-info">
+                    <h3>{name}</h3>
+                    <p className="sport-tagline">{tagline}</p>
+                    <div className="sport-chips">
+                      <span className="chip chip--format">{detail}</span>
+                      <span className="chip">{squad}</span>
+                    </div>
+                  </div>
+                </div>
+                </button>
+              </article>
+            ))}
+          </div>
+          <p className="sports-footline">One ground, eight games &mdash; your branch team is waiting.</p>
+        </div>
+      </section>
+      {/* TEMPORARY: heads-up strip below sports — replace with the real
+          fixtures/schedule block once dates & venue are announced. */}
+      <section className="sports-temp reveal-section" aria-label="Temporary notice: fixtures coming soon">
+        <div className="section-wrap">
+          <div className="reveal-item">
+            <div className="sports-temp-card">
+              <div className="sports-temp-copy">
+                <p className="sports-temp-eyebrow"><span aria-hidden="true">&#10022;</span> Heads up / Temporary</p>
+                <h3>Fixtures dropping <em>soon.</em></h3>
+                <p>Dates, venue &amp; match timings land here shortly. Till then &mdash; pick your sport above and get your branch squad ready.</p>
+              </div>
+              <div className="sports-temp-actions">
+                <Link className="sports-temp-btn sports-temp-btn--primary" to="/login">Student Login <span aria-hidden="true">&#8599;</span></Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
       <section className="schedule-section reveal-section"><div className="section-wrap schedule-layout"><div className="section-heading"><p className="section-kicker">THE GAME PLAN / 02</p><h2>Four days.<br/><em>All in.</em></h2><p>From the first whistle to the final cheer, here’s how the action unfolds.</p></div><div className="schedule-list">{days.map(([day, event]) => <div className="schedule-row reveal-item" key={day}><span>{day}</span><strong>{event}</strong><small>TBC</small></div>)}<p className="schedule-note">Exact dates and venue will be shared once announced.</p></div></div></section>
       <section id="how" className="how-section section-wrap reveal-section"><div className="section-heading"><div><p className="section-kicker">GET IN THE GAME / 03</p><h2>It starts with<br/><em>your team.</em></h2></div><p>Three easy steps from your first login to the field.</p></div><div className="steps-grid">{[['01', 'Log in', 'Your account is already pre-registered. Just log in — no sign-up needed.'], ['02', 'Find your branch team', 'Explore teams forming in your branch and find your people.'], ['03', 'Join and play', 'Send a request to join, get your squad together and bring your best game.']].map(([number, title, copy]) => <article className="step reveal-item" key={number}><span>{number} ↗</span><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
-      <section className="cta-band reveal-section"><div className="section-wrap cta-inner"><div className="section-heading"><p className="section-kicker">READY WHEN YOU ARE</p><h2>Your branch. Your team.<br/><em>One trophy.</em></h2></div><Link to="/login" className="pill pill-white reveal-item">Student Login <span aria-hidden="true">→</span></Link></div></section></main>
+      <section className="cta-band reveal-section"><div className="section-wrap cta-inner"><div className="section-heading"><p className="section-kicker">READY WHEN YOU ARE</p><h2>Your branch. Your team.<br/><em>Your trophy.</em></h2></div><Link to="/login" className="pill pill-white reveal-item">Student Login <span aria-hidden="true">→</span></Link></div></section>
+      <dialog ref={dialogRef} className="sport-dialog" data-lenis-prevent aria-labelledby="sport-dialog-title"
+        onClick={e => { if (e.target === dialogRef.current) setSelectedSport(null); }}
+        onClose={() => setSelectedSport(null)}>
+        {selectedSport !== null && (() => { const [name, detail, squad, , img, tagline] = sports[selectedSport]; return (
+          <div className="sport-dialog-card">
+            <button type="button" className="sport-dialog-close" aria-label="Close dialog" onClick={() => setSelectedSport(null)}><span aria-hidden="true">&times;</span></button>
+            <div className="sport-dialog-art" style={{ backgroundColor: SPORT_ART_COLORS[name] }}>
+              <span className="sport-ghost-num" aria-hidden="true">{`0${selectedSport + 1}`}</span>
+              <img src={img} alt="" />
+            </div>
+            <div className="sport-dialog-info">
+              <p className="sports-temp-eyebrow"><span aria-hidden="true">&#10022;</span> Sport 0{selectedSport + 1} / 08</p>
+              <h3 id="sport-dialog-title">{name}</h3>
+              <p className="sport-dialog-tagline">{tagline}</p>
+              <dl className="sport-dialog-facts">
+                <div><dt>Format</dt><dd>{detail}</dd></div>
+                <div><dt>Squad</dt><dd>{squad}</dd></div>
+                <div><dt>Teams</dt><dd>Formed branch-wise &mdash; join a forming team by request, or create your own as captain.</dd></div>
+              </dl>
+              <p className="sport-dialog-note">Login is only for students who want to participate, form a team, or create one &mdash; browsing stays open to everyone.</p>
+              <div className="sport-dialog-actions">
+                <Link className="sports-temp-btn sports-temp-btn--primary" to={`/login?next=${encodeURIComponent(`/app?sport=${name}`)}`}>Log in <span aria-hidden="true">&rarr;</span></Link>
+                <Link className="sports-temp-btn sports-temp-btn--ghost" to={`/sport/${img.split('/').pop()?.replace('.png', '')}`}>Keep exploring <span aria-hidden="true">&rarr;</span></Link>
+              </div>
+            </div>
+          </div>); })()}
+      </dialog></main>
     <footer className="landing-footer"><span>MLCOE Sports Fest</span><span>Sky shader adapted from 23rd.dev — check licence.</span><a href="#top">Back to top ↑</a></footer>
   </div>;
 }

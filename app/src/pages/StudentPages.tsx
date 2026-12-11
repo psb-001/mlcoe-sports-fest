@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Check, ChevronRight, Clock, Eye, EyeOff, Info, Lock, Phone, Users, X } from "lucide-react";
 import {
   CURRENT_USER,
@@ -65,7 +65,11 @@ const SPORT_FILTERS = ["All sports", "Cricket", "Football", "Volleyball", "Kabad
 
 export function FeedPage() {
   const [query, setQuery] = useState("");
-  const [sport, setSport] = useState("All sports");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [sport, setSport] = useState(() => {
+    const s = searchParams.get("sport");
+    return s && SPORT_FILTERS.includes(s) ? s : "All sports";
+  });
   const [mineOnly, setMineOnly] = useState(true);
   const filtered = TEAMS.filter((t) => {
     const fmt = fmtOf(t);
@@ -99,7 +103,7 @@ export function FeedPage() {
       <div className="filters-row">
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {SPORT_FILTERS.map((s) => (
-            <button key={s} type="button" className={sport === s ? "chip active" : "chip"} onClick={() => setSport(s)}>
+            <button key={s} type="button" className={sport === s ? "chip active" : "chip"} onClick={() => { setSport(s); setSearchParams(s === "All sports" ? {} : { sport: s }, { replace: true }); }}>
               {s}
             </button>
           ))}
@@ -140,8 +144,12 @@ export function FeedPage() {
 
 export function CreateTeamPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [name, setName] = useState("");
-  const [formatCode, setFormatCode] = useState("badminton-doubles");
+  const [formatCode, setFormatCode] = useState(() => {
+    const s = searchParams.get("sport");
+    return SPORT_FORMATS.find((f) => f.sport === s)?.code ?? "badminton-doubles";
+  });
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [created, setCreated] = useState(false);

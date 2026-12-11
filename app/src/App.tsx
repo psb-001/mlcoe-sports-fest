@@ -7,6 +7,7 @@ import LandingPage from "./landing/LandingPage";
 import Login from "./pages/Login";
 import { AppShell, FeedPage, CreateTeamPage, TeamDetailPage, ProfilePage } from "./pages/StudentPages";
 import AdminPage from "./pages/Admin";
+import SportPage from "./pages/SportPage";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -34,11 +35,22 @@ function useSmoothScroll() {
   }, [location.pathname]);
 }
 
+/** SPA navigation keeps the old scroll position (e.g. landing sports grid
+ *  -> sport page would land mid-page). Reset to top on pathname change;
+ *  same-page hash links (#sports / #how) are unaffected. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [pathname]);
+  return null;
+}
+
 export default function App() {
   useSmoothScroll();
-  return (
+  return (<>
+    <ScrollToTop />
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/sport/:slug" element={<SportPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/app" element={<AppShell />}>
         <Route index element={<FeedPage />} />
@@ -49,5 +61,5 @@ export default function App() {
       <Route path="/admin" element={<AdminPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-  );
+  </>);
 }

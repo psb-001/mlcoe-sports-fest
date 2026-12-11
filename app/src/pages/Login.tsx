@@ -1,108 +1,116 @@
-import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
+import gsap from "gsap";
+import ShaderSkyCanvas from "../sky/ShaderSkyCanvas";
+import "./Login.css";
 
 export default function Login() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const root = useRef<HTMLDivElement>(null);
   const [showPwd, setShowPwd] = useState(false);
   const [remember, setRemember] = useState(true);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      const media = gsap.matchMedia();
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+        tl.from(".login-sky-top", { y: -18, opacity: 0, duration: .55 })
+          .from(".login-sky-mid > *", { y: 30, opacity: 0, stagger: .1, duration: .65 }, "-=.25")
+          .from(".login-team-art", { y: 46, scale: .85, opacity: 0, duration: .75, ease: "back.out(1.6)" }, "-=.45")
+          .from(".login-sports-line", { opacity: 0, duration: .5 }, "-=.4")
+          .from(".login-back", { opacity: 0, x: 14, duration: .45 }, "-=.55")
+          .from(".login-card", { y: 28, opacity: 0, rotation: 1.5, duration: .7, ease: "back.out(1.4)" }, "-=.45")
+          .from(".login-note", { opacity: 0, duration: .5 }, "-=.35");
+      });
+      return () => media.revert();
+    }, root);
+    return () => ctx.revert();
+  }, []);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     // Frontend-only prototype: no backend/auth wiring yet (Phase 2 = Supabase).
-    navigate("/app");
+    // Honour a landing deep-link intent (?next=/app?sport=Cricket) so a sport
+    // card click lands on that sport's filtered feed; internal /app paths only.
+    const next = searchParams.get("next");
+    navigate(next && /^\/app([/?]|$)/.test(next) ? next : "/app");
   };
 
   return (
-    <div className="login-page">
-      <section className="login-sky">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
-          <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 19 }}>MLCOE Sports Fest</span>
+    <div ref={root} className="login-page">
+      <section className="login-sky" aria-label="MLCOE Sports Fest">
+        <ShaderSkyCanvas />
+        <div className="login-sky-top">
+          <img className="login-sky-logo" src="/mes-logo.png" alt="Maharashtra Education Society emblem" />
+          <span className="login-sky-brand">MLCOE <em>Sports Fest</em></span>
         </div>
-        <div>
-          <h1>MLCOE SPORTS</h1>
-          <p className="script">Your team is waiting →</p>
-          <p>Teams are formed branch-wise. Log in, find your people, tap “I want to join” — the captain takes it from there.</p>
+        <div className="login-sky-mid">
+          <p className="login-sky-pill"><span aria-hidden="true">&#10022;</span> MLCOE Sports Fest</p>
+          <h1>Your team<br /><em>is waiting.</em></h1>
+          <p className="login-sky-copy">Teams are formed branch-wise. Log in, find your people, tap &ldquo;I want to join&rdquo; &mdash; the captain takes it from there.</p>
         </div>
-        <div className="sports-line">CRICKET · FOOTBALL · KABADDI · BADMINTON</div>
+        <figure className="login-team-art" aria-hidden="true">
+          <img src="/sports/team-lineup.png" alt="" />
+        </figure>
+        <p className="login-sports-line">Cricket &#9733; Football &#9733; Kabaddi &#9733; Badminton</p>
       </section>
 
       <section className="login-form-col">
-        <span className="login-eyebrow">STUDENT LOGIN</span>
-        <h2>Welcome back, champion</h2>
-        <p style={{ margin: 0, color: "var(--muted)", fontSize: 16, lineHeight: 1.5, maxWidth: "30rem" }}>
-          Pre-registered students only — there is no sign-up. Use your college email and the temp password from your invite slip.
-        </p>
-        <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <label className="field">
-            <span className="lbl">COLLEGE EMAIL</span>
-            <input className="input" type="email" required placeholder="you@college.edu" autoComplete="username" />
-          </label>
-          <label className="field">
-            <span className="lbl">PASSWORD</span>
-            <span style={{ position: "relative", display: "block" }}>
-              <input
-                className="input"
-                type={showPwd ? "text" : "password"}
-                required
-                placeholder="••••••••••"
-                autoComplete="current-password"
-                style={{ paddingRight: 76 }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPwd((v) => !v)}
-                aria-label={showPwd ? "Hide password" : "Show password"}
-                style={{
-                  position: "absolute",
-                  right: 6,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  background: "none",
-                  border: 0,
-                  color: "#b3540a",
-                  fontWeight: 700,
-                  fontSize: 13,
-                  cursor: "pointer",
-                  fontFamily: "var(--font-body)",
-                }}
-              >
-                {showPwd ? <EyeOff size={16} /> : <Eye size={16} />} {showPwd ? "Hide" : "Show"}
-              </button>
-            </span>
-          </label>
-          <div className="formrow-between">
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
-              />
-              <span className="cb">{remember ? "✓" : ""}</span>
-              Keep me signed in
+        <div className="login-stack">
+        <Link className="login-back" to="/">Back to fest <span aria-hidden="true">&uarr;</span></Link>
+        <div className="login-card">
+          <p className="login-eyebrow"><span aria-hidden="true">&#10022;</span> Student login</p>
+          <h2>Welcome back, <em>champion.</em></h2>
+          <p className="login-sub">Pre-registered students only &mdash; there is no sign-up. Use your college email and the temp password from your invite slip.</p>
+          <form className="login-form" onSubmit={onSubmit}>
+            <label className="field">
+              <span className="lbl">College email</span>
+              <input className="input" type="email" required placeholder="you@college.edu" autoComplete="username" />
             </label>
-            <span style={{ fontSize: 15, color: "var(--muted)" }}>
-              Forgot? <span className="link-accent">Ask the organisers desk</span>
-            </span>
+            <label className="field">
+              <span className="lbl">Password</span>
+              <span className="login-pwd-wrap">
+                <input className="input login-pwd-input" type={showPwd ? "text" : "password"} required placeholder="••••••••••" autoComplete="current-password" />
+                <button
+                  type="button"
+                  className="login-pwd-toggle"
+                  onClick={() => setShowPwd(!showPwd)}
+                  aria-label={showPwd ? "Hide password" : "Show password"}
+                  aria-pressed={showPwd}
+                >
+                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />} {showPwd ? "Hide" : "Show"}
+                </button>
+              </span>
+            </label>
+            <div className="formrow-between">
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                  style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
+                />
+                <span className="cb">{remember ? "✓" : ""}</span>
+                Keep me signed in
+              </label>
+              <span className="login-forgot">
+                Forgot? <span className="link-accent">Ask the organisers desk</span>
+              </span>
+            </div>
+            <button className="btn-p login-submit" type="submit">
+              Log in <span aria-hidden="true">&rarr;</span>
+            </button>
+          </form>
+          <div className="login-firsttime">
+            <strong>First time?</strong>
+            <p>Your temp password is on your invite slip. Right after login you&rsquo;ll set your own password and add your phone number so captains can reach you.</p>
           </div>
-          <button className="btn-p" type="submit" style={{ width: "100%", justifyContent: "center", height: 52, fontSize: 17 }}>
-            Log in →
-          </button>
-        </form>
-        <div className="card" style={{ padding: 16, borderStyle: "dashed", borderColor: "#c7cad5", boxShadow: "none" }}>
-          <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, marginBottom: 4 }}>First time?</div>
-          <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.5 }}>
-            Your temp password is on your invite slip. Right after login you'll set your own password and add your phone number so captains can reach you.
-          </p>
         </div>
-        <p style={{ margin: 0, textAlign: "center", fontSize: 13, color: "var(--muted)" }}>
-          No account? Accounts are created only by fest organisers.
-        </p>
+        <p className="login-note">No account? Accounts are created only by fest organisers.</p>
+        </div>
       </section>
     </div>
   );

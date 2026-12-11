@@ -89,6 +89,7 @@ export const STUDENTS: UserProfile[] = [
   { id: "u-rb", name: "Rudra Bhosale", initials: "RB", email: "rudra@college.edu", branch: "CSE", year: "FY", roll: "61", phone: "+91 90045 23108", role: "student" },
   { id: "u-kd", name: "Kabir Desai", initials: "KD", email: "kabir@college.edu", branch: "CSE", year: "TY", roll: "15", phone: "+91 77670 44129", role: "student" },
   { id: "u-dt", name: "Dev Thakur", initials: "DT", email: "dev@college.edu", branch: "CSE", year: "SY", roll: "22", phone: "+91 95520 66318", role: "student" },
+  { id: "u-ps", name: "Parth Shah", initials: "PS", email: "parth@college.edu", branch: "CSE", year: "SY", roll: "17", phone: "+91 98220 00017", role: "student" },
 ];
 
 export const byId = (id: string): UserProfile =>
