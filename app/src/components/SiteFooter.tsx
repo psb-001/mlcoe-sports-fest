@@ -24,8 +24,7 @@ export default function SiteFooter() {
       <div className="site-footer-inner">
         <div className="site-footer-top">
           <div className="site-footer-brand">
-            <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" />
-            <span>MLCOE <em>Sports Fest</em></span>
+            <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem - MLCOE Sports Fest" />
           </div>
           <nav className="site-footer-nav" aria-label="Footer">
             <div className="sf-group">

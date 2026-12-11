@@ -20,7 +20,7 @@
   gap: 28px 48px; flex-wrap: wrap;
 }
 .site-footer-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.site-footer-brand img { height: 48px; width: auto; display: block; flex: none; }
+.site-footer-brand img { height: 96px; width: auto; display: block; flex: none; filter: drop-shadow(0 8px 18px rgb(16 24 40 / .35)); }
 .site-footer-brand span {
   font: 800 19px/1.1 var(--font-display); letter-spacing: -.02em; color: var(--bone);
 }
@@ -71,7 +71,7 @@
   font-size: clamp(20px, 2.4vw, 26px); color: var(--canary);
 }
 .sf-wordmark-wrap {
-  height: .68em; overflow: hidden;
+  height: .82em; overflow: hidden;
   font-size: clamp(46px, 15vw, 230px);
   margin-top: 8px;
 }
