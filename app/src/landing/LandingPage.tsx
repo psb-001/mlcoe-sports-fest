@@ -188,7 +188,6 @@ export default function LandingPage() {
         </div>
       </section>
       <section className="schedule-section reveal-section"><div className="section-wrap schedule-layout"><div className="section-heading"><p className="section-kicker">THE GAME PLAN / 02</p><h2>Four days.<br/><em>All in.</em></h2><p>From the first whistle to the final cheer, here’s how the action unfolds.</p></div><div className="schedule-list">{days.map(([day, event]) => <div className="schedule-row reveal-item" key={day}><span>{day}</span><strong>{event}</strong><small>TBC</small></div>)}<p className="schedule-note">Exact dates and venue will be shared once announced.</p></div></div></section>
-      <section className="cta-band reveal-section"><div className="section-wrap cta-inner"><div className="section-heading"><p className="section-kicker">READY WHEN YOU ARE</p><h2>Your branch. Your team.<br/><em>Your trophy.</em></h2></div><Link to="/login" className="pill pill-white reveal-item">Login <span aria-hidden="true">→</span></Link></div></section>
       <dialog ref={dialogRef} className="sport-dialog" data-lenis-prevent aria-labelledby="sport-dialog-title"
         onClick={e => { if (e.target === dialogRef.current) setSelectedSport(null); }}
         onClose={() => setSelectedSport(null)}>

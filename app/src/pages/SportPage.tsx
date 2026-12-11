@@ -358,16 +358,6 @@ export default function SportPage() {
           </div>
         </section>
 
-        {/* ================= CTA ================= */}
-        <section className="cta-band sportpage-cta-band" aria-labelledby="sportpage-cta-title">
-          <div className="section-wrap cta-inner">
-            <div className="section-heading">
-              <p className="section-kicker">Ready when you are</p>
-              <h2 id="sportpage-cta-title">Your branch. Your team.<br /><em>Your trophy.</em></h2>
-            </div>
-            <Link to={`/login?next=${encodeURIComponent(`/app?sport=${meta.name}`)}`} className="sportpage-btn sportpage-btn--ghost reveal-item">Log in <span aria-hidden="true">&rarr;</span></Link>
-          </div>
-        </section>
       </main>
 
       <p className="sportpage-tbc">{meta.name} &middot; Fixtures, dates &amp; venue TBC</p>
