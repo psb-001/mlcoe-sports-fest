@@ -28,11 +28,10 @@
   background: linear-gradient(180deg, var(--sky-zenith) 0%, var(--sky-mid) 58%, var(--sky-horizon) 100%);
 }
 .login-sky .sky-canvas { z-index: -1; }
-.login-sky-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; width: min(470px, 100%); margin-inline: auto; }
+.login-sky-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; width: min(470px, 100%); margin-inline: auto; text-decoration: none; color: inherit; }
 .login-sky-logo {
-  height: 58px; width: auto; padding: 6px 10px;
-  background: var(--paper); border: 2px solid var(--ink); border-radius: 12px;
-  box-shadow: 3px 3px 0 var(--ink); rotate: -3deg;
+  height: 72px; width: auto; display: block;
+  filter: drop-shadow(0 6px 14px rgb(16 24 40 / .3));
 }
 .login-sky-brand {
   font: 800 clamp(17px, 1.6vw, 21px) var(--font-display); letter-spacing: .01em;
@@ -40,6 +39,8 @@
 }
 .login-sky-brand em { font-style: normal; font-weight: 600; }
 .login-sky-mid { position: relative; z-index: 2; width: min(470px, 100%); margin-inline: auto; margin-block: auto; padding-block: 16px; }
+.login-sky-sticker { width: min(100%, 520px); height: auto; display: block; filter: drop-shadow(0 16px 30px rgb(16 24 40 / .35)); }
+.login-sky-mid .visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .login-sky-pill {
   display: inline-flex; align-items: center; gap: 8px;
   margin: 0 0 20px; padding: 8px 16px;
@@ -68,7 +69,7 @@
 }
 .login-team-art {
   position: relative; z-index: 1; isolation: isolate;
-  width: min(470px, 100%); margin: 0 auto;
+  width: min(470px, 100%); margin: 0 auto 44px;
   border: 3px solid var(--ink); border-radius: 20px;
   box-shadow: 8px 8px 0 var(--ink); transform: rotate(-1.5deg);
   overflow: hidden; background: linear-gradient(180deg, #cfe9f7 0%, var(--sky-horizon) 100%);

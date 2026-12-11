@@ -91,23 +91,12 @@
 .sports-cloud--one { top: 36%; left: -70px; }
 .sports-cloud--two { bottom: 16%; right: -60px; width: 280px; opacity: .85; }
 
-/* spinning orbit badge — the section's signature sticker */
-.sports-orbit {
-  position: absolute; z-index: 2; pointer-events: none;
-  top: clamp(24px, 4vw, 44px); right: clamp(14px, 4vw, 52px);
-  width: clamp(92px, 9vw, 122px); aspect-ratio: 1;
-}
-.sports-orbit svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.sports-orbit text {
-  font-family: var(--font-display); font-size: 10px; font-weight: 800;
-  letter-spacing: .12em; fill: var(--white);
-}
-.sports-orbit-core {
-  position: absolute; inset: 0; margin: auto; width: 38%; height: 38%;
-  display: grid; place-items: center; border-radius: 50%;
-  background: var(--canary); border: 2.5px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink); color: var(--ink);
-  font-size: clamp(16px, 1.8vw, 22px); line-height: 1;
+/* college crest — top-right of the sports section (orbit badge retired) */
+.sports-college-logo {
+  position: absolute; z-index: 2;
+  top: clamp(16px, 3vw, 34px); right: clamp(14px, 4vw, 52px);
+  height: clamp(104px, 10vw, 138px); width: auto;
+  filter: drop-shadow(0 10px 22px rgb(16 24 40 / .25));
 }
 @media (prefers-reduced-motion: no-preference) {
   .sports-cloud { animation: sportsDrift 9s ease-in-out infinite alternate; }
@@ -373,7 +362,7 @@ button.sports-temp-btn { cursor: pointer; }
 
 @media (max-width: 1024px) {
   .sports-grid { grid-template-columns: repeat(2, 1fr); gap: 24px 18px; }
-  .sports-orbit { display: none; }
+  .sports-college-logo { display: none; }
 }
 @media (max-width: 800px) {
   .sports-section .section-heading { display: block; }

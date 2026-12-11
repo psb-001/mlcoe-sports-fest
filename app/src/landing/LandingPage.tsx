@@ -101,15 +101,7 @@ export default function LandingPage() {
       <section id="sports" className="sports-section reveal-section" aria-labelledby="sports-heading">
         <span className="sports-star sports-star--one" aria-hidden="true">&#10022;</span>
         <span className="sports-star sports-star--two" aria-hidden="true">&#10022;</span>
-        <span className="sports-cloud sports-cloud--one" aria-hidden="true" />
-        <span className="sports-cloud sports-cloud--two" aria-hidden="true" />
-        <span className="sports-orbit" aria-hidden="true">
-          <svg viewBox="0 0 120 120" focusable="false">
-            <defs><path id="sports-orbit-circle" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" /></defs>
-            <text textLength={274} lengthAdjust="spacingAndGlyphs"><textPath href="#sports-orbit-circle">PICK YOUR GAME &#9733; SPORTS FEST &#9733; </textPath></text>
-          </svg>
-          <span className="sports-orbit-core">&#10022;</span>
-        </span>
+        <img className="sports-college-logo" src="/mes-logo.png" alt="Maharashtra Education Society emblem" />
         <div className="section-wrap sports-inner">
           <div className="section-heading sports-heading">
             <div>

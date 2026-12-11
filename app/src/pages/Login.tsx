@@ -31,7 +31,7 @@ export default function Login() {
         tl.from(".login-sky-top", { y: -18, opacity: 0, duration: .55 })
           .from(".login-sky-mid > *", { y: 30, opacity: 0, stagger: .1, duration: .65 }, "-=.25")
           .from(".login-team-art", { y: 46, scale: .85, opacity: 0, duration: .75, ease: "back.out(1.6)" }, "-=.45")
-          .from(".login-sports-line", { opacity: 0, duration: .5 }, "-=.4")
+          
           .from(".login-back", { opacity: 0, x: 14, duration: .45 }, "-=.55")
           .from(".login-card", { y: 28, opacity: 0, rotation: 1.5, duration: .7, ease: "back.out(1.4)" }, "-=.45")
           .from(".login-note", { opacity: 0, duration: .5 }, "-=.35");
@@ -62,21 +62,23 @@ export default function Login() {
     <div ref={root} className="login-page">
       <section className="login-sky" aria-label="MLCOE Sports Fest">
         <ShaderSkyCanvas />
-        <div className="login-sky-top">
+        <Link className="login-sky-top" to="/" aria-label="MLCOE Sports Fest — back to hero">
           <img className="login-sky-logo" src="/mes-logo.png" alt="Maharashtra Education Society emblem" />
           <span className="login-sky-brand">MLCOE <em>Sports Fest</em></span>
-        </div>
+        </Link>
         <div className="login-sky-mid">
-          <p className="login-sky-pill"><span aria-hidden="true">&#10022;</span> {role === "admin" ? "Organisers only" : "MLCOE Sports Fest"}</p>
-          <h1>Your team<br /><em>is waiting.</em></h1>
-          <p className="login-sky-copy">{role === "admin"
-            ? "Admins manage registered teams, fixtures and seeding from here. Students — use the Student tab."
-            : "Teams are formed branch-wise. Log in, find your people, tap “I want to join” — the captain takes it from there."}</p>
+          {role === "admin" ? (<>
+            <p className="login-sky-pill"><span aria-hidden="true">&#10022;</span> Organisers only</p>
+            <h1>Your team<br /><em>is waiting.</em></h1>
+            <p className="login-sky-copy">Admins manage registered teams, fixtures and seeding from here. Students — use the Student tab.</p>
+          </>) : (<>
+            <h1 className="visually-hidden">Your team is waiting</h1>
+            <img className="login-sky-sticker" src="/your-team-sticker.png" alt="Your team is waiting" />
+          </>)}
         </div>
         <figure className="login-team-art" aria-hidden="true">
           <img src="/sports/team-lineup.png" alt="" />
         </figure>
-        <p className="login-sports-line">Cricket &#9733; Football &#9733; Kabaddi &#9733; Badminton</p>
       </section>
 
       <section className="login-form-col">
