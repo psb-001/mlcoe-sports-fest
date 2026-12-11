@@ -1,0 +1,81 @@
+/* MLCOE Sports Fest — design tokens (Ember & Marigold × Miro × Nike merge).
+   Source of truth mirrors PLAN.md + OpenPencil Brand collection. */
+:root {
+  --ink: #1c1c1e;
+  --bone: #fbf1de;
+  --paper: #fff9ef;
+  --white: #ffffff;
+  --flame: #f2542d;
+  --canary: #ffd02f;
+  --canary-deep: #fcb900;
+  --surface-yellow: #fff8e0;
+  --muted: #7a5c48;
+  --blk: #111111;
+  --soft: #f5f5f5;
+  --hair: #e0e2e8;
+  --hair-strong: #c7cad5;
+  --succ: #007d48;
+  --danger: #d30005;
+  --warn-bg: #fff1cf;
+  --warn-text: #8a5a00;
+  --accent-text: #b3540a;
+  --tint-pitch: #e5c878;
+  --tint-sky: #ffcfa3;
+  --tint-clay: #f2b28c;
+  --tint-sand: #f7e3b0;
+  --sky-zenith: #2478c8;
+  --sky-mid: #62a8dc;
+  --sky-horizon: #a8dcf5;
+  --sky-cloud: #ffffff;
+  --sky-shade: #c5d8ec;
+
+  --font-display: "Bricolage Grotesque", "Outfit", sans-serif;
+  --font-accent: "Crimson Pro", Georgia, serif;
+  --font-body: "Outfit", system-ui, sans-serif;
+
+  --card-shadow: 0 10px 26px rgb(16 24 40 / 0.09);
+  --radius-card: 16px;
+  --radius-chip: 999px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  background: var(--bone);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--canary);
+  color: var(--ink);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--flame);
+  outline-offset: 2px;
+}
+
+.sky-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}

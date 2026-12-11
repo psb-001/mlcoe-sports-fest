@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>MLCI Sports Fest — Registration</title>
+  <meta name="description" content="MLCI Sports Fest registration. Cricket, football and kabaddi — pick your game, form your team, register for the fest." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Crimson+Pro:ital,wght@1,600;1,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#register">Skip to registration</a>
+
+  <main>
+    <!-- ============================= HERO ============================= -->
+    <section class="hero" id="top" aria-label="MLCI Sports Fest hero">
+      <canvas id="sky" class="sky-canvas" aria-hidden="true"></canvas>
+      <div class="starfield" id="starfield" aria-hidden="true"></div>
+
+      <header class="nav">
+        <a class="brand" href="#top" aria-label="MLCI Sports Fest — home">
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <span class="brand-name">MLCI <em>Sports Fest</em></span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#sports">Sports</a>
+          <a href="#register">How it works</a>
+          <a class="nav-cta" href="#register">Register</a>
+        </nav>
+      </header>
+
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow reveal" style="--i:0"><span aria-hidden="true">&#10038;</span> MLCI Annual Sports Fest <span aria-hidden="true">&#10038;</span></p>
+
+          <h1 class="title reveal" style="--i:1">
+            <span class="title-line title-solid">MLCI Sports</span>
+            <span class="title-line title-accent">
+              <em>Registration</em>
+              <span class="open-pill" aria-hidden="true">Open</span>
+              <span class="visually-hidden">is open</span>
+            </span>
+          </h1>
+
+          <p class="sub reveal" style="--i:2">
+            One ground. Three battlegrounds &mdash; <strong>cricket</strong>, <strong>football</strong> &amp; <strong>kabaddi</strong>.
+            Pick your game, rally your team, and register before the whistle blows.
+          </p>
+
+          <div class="cta-row reveal" style="--i:3">
+            <a class="btn btn-primary" href="#register">Register Now <span aria-hidden="true">&rarr;</span></a>
+            <a class="btn btn-ghost" href="#sports">Meet the sports <span aria-hidden="true">&darr;</span></a>
+          </div>
+
+          <ul class="meta-pills reveal" style="--i:4">
+            <li>Inter-college teams</li>
+            <li>Limited slots per sport</li>
+            <li>Dates &amp; venue dropping soon</li>
+          </ul>
+        </div>
+
+        <div class="art-row">
+          <!-- Kabaddi -->
+          <figure class="art art--kabaddi" style="--depth:1.2; --rot:-6deg" role="img" aria-label="Illustration of a kabaddi raider lunging across the court line while a defender reaches out to catch him">
+            <div class="art-card card-float">
+              <svg viewBox="0 0 220 165" aria-hidden="true" focusable="false">
+                <circle cx="108" cy="84" r="74" fill="#FFD0DC" />
+                <path d="M152 12 V154" stroke="#21182D" stroke-width="4" stroke-dasharray="10 8" opacity=".65"/>
+                <path d="M16 148 H204" stroke="#21182D" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" opacity=".5"/>
+                <g fill="none" stroke="#21182D" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M96 78 L74 104 L48 100" stroke-width="11"/>
+                  <path d="M96 78 L86 112 L60 124" stroke-width="11"/>
+                  <path d="M62 70 L38 88" stroke-width="10"/>
+                  <path d="M64 68 L112 90 L144 99" stroke-width="10"/>
+                </g>
+                <path d="M58 64 L96 78" stroke="#F97316" stroke-width="17" stroke-linecap="round"/>
+                <circle cx="48" cy="60" r="11" fill="#21182D"/>
+                <path d="M146 87 L150 96 L159 100 L150 104 L146 113 L142 104 L133 100 L142 96 Z" fill="#FFE24D" stroke="#21182D" stroke-width="2.5" stroke-linejoin="round"/>
+                <g fill="none" stroke="#21182D" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M188 74 L164 86" stroke-width="10"/>
+                  <path d="M188 80 L172 98" stroke-width="10"/>
+                  <path d="M186 96 L178 124 L186 146" stroke-width="11"/>
+                  <path d="M186 96 L197 120 L193 144" stroke-width="11"/>
+                </g>
+                <path d="M190 66 L186 96" stroke="#7C3AED" stroke-width="16" stroke-linecap="round"/>
+                <circle cx="190" cy="54" r="11" fill="#21182D"/>
+              </svg>
+              <figcaption>
+                <span class="art-name">Kabaddi</span>
+                <span class="art-tag">The raid</span>
+              </figcaption>
+            </div>
+          </figure>
+
+          <!-- Football -->
+          <figure class="art art--football" style="--depth:0.8; --rot:3deg" role="img" aria-label="Illustration of a footballer striking a football">
+            <div class="art-card card-float">
+              <svg viewBox="0 0 220 165" aria-hidden="true" focusable="false">
+                <circle cx="105" cy="84" r="74" fill="#BFE3FF" />
+                <path d="M16 148 H204" stroke="#21182D" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" opacity=".5"/>
+                <g fill="none" stroke="#21182D" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M96 82 L84 110 L80 142" stroke-width="11"/>
+                  <path d="M89 57 L64 70" stroke-width="10"/>
+                  <path d="M89 57 L114 64" stroke-width="10"/>
+                  <path d="M96 82 L124 94 L148 87" stroke-width="11"/>
+                </g>
+                <path d="M86 47 L96 82" stroke="#E23B3B" stroke-width="17" stroke-linecap="round"/>
+                <circle cx="84" cy="34" r="11" fill="#21182D"/>
+                <rect x="146" y="79" width="21" height="10" rx="5" fill="#21182D" transform="rotate(-14 156 84)"/>
+                <path d="M112 66 Q134 54 146 64" fill="none" stroke="#21182D" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 6" opacity=".4"/>
+                <circle cx="178" cy="104" r="23" fill="#FFFDF6" stroke="#21182D" stroke-width="4"/>
+                <path d="M178 92 L189 100 L185 113 L171 113 L167 100 Z" fill="#21182D"/>
+                <path d="M178 92 V84 M189 100 L197 97 M185 113 L190 121 M171 113 L166 121 M167 100 L159 97" stroke="#21182D" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+              <figcaption>
+                <span class="art-name">Football</span>
+                <span class="art-tag">The beautiful game</span>
+              </figcaption>
+            </div>
+          </figure>
+
+          <!-- Cricket -->
+          <figure class="art art--cricket" style="--depth:1.1; --rot:5deg" role="img" aria-label="Illustration of a cricket batsman swinging at a ball with stumps behind him">
+            <div class="art-card card-float">
+              <svg viewBox="0 0 220 165" aria-hidden="true" focusable="false">
+                <circle cx="104" cy="84" r="74" fill="#FFE9A8" />
+                <path d="M16 148 H208" stroke="#21182D" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10" opacity=".5"/>
+                <g fill="none" stroke="#21182D" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M92 88 L74 112 L76 142" stroke-width="11"/>
+                  <path d="M92 88 L108 110 L124 140" stroke-width="11"/>
+                  <path d="M93 60 L118 46 L134 50" stroke-width="10"/>
+                  <path d="M93 68 L120 60 L134 52" stroke-width="10"/>
+                </g>
+                <path d="M94 50 L92 88" stroke="#2166D1" stroke-width="17" stroke-linecap="round"/>
+                <circle cx="95" cy="36" r="11" fill="#21182D"/>
+                <path d="M103 30 L109 30 M104 36 L111 36 M103 42 L109 42" stroke="#FFFDF6" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M134 50 L166 16" stroke="#D9A25F" stroke-width="11" stroke-linecap="round"/>
+                <path d="M134 50 L147 35" stroke="#21182D" stroke-width="7" stroke-linecap="round"/>
+                <path d="M148 28 Q168 42 170 64" fill="none" stroke="#21182D" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 6" opacity=".4"/>
+                <circle cx="166" cy="60" r="12" fill="#E23B3B" stroke="#21182D" stroke-width="3"/>
+                <path d="M159 52 Q166 60 159 68" fill="none" stroke="#FFFDF6" stroke-width="2.5" stroke-dasharray="3 3" stroke-linecap="round"/>
+                <g fill="#FFC94D" stroke="#21182D" stroke-width="3">
+                  <rect x="176" y="106" width="7" height="40" rx="3"/>
+                  <rect x="187" y="106" width="7" height="40" rx="3"/>
+                  <rect x="198" y="106" width="7" height="40" rx="3"/>
+                </g>
+                <path d="M176 102 H205" stroke="#21182D" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+              <figcaption>
+                <span class="art-name">Cricket</span>
+                <span class="art-tag">Bat &amp; ball</span>
+              </figcaption>
+            </div>
+          </figure>
+
+          <!-- floating badges -->
+          <div class="badge badge-trophy" style="--depth:1.4" aria-hidden="true">
+            <svg viewBox="0 0 80 80" focusable="false">
+              <path d="M24 14 H56 V30 C56 42 48 50 40 50 C32 50 24 42 24 30 Z" fill="#FFE24D" stroke="#21182D" stroke-width="4" stroke-linejoin="round"/>
+              <path d="M24 20 C12 20 12 38 26 40 M56 20 C68 20 68 38 54 40" fill="none" stroke="#21182D" stroke-width="4" stroke-linecap="round"/>
+              <path d="M40 50 V60 M28 66 H52 M40 60 V66" stroke="#21182D" stroke-width="4" stroke-linecap="round" fill="none"/>
+            </svg>
+          </div>
+          <div class="badge badge-ball" style="--depth:1.7" aria-hidden="true">
+            <svg viewBox="0 0 80 80" focusable="false">
+              <circle cx="40" cy="40" r="26" fill="#FFFDF6" stroke="#21182D" stroke-width="4"/>
+              <path d="M40 27 L52 36 L47 50 L33 50 L28 36 Z" fill="#21182D"/>
+              <path d="M40 27 V15 M52 36 L63 33 M47 50 L54 59 M33 50 L26 59 M28 36 L17 33" stroke="#21182D" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <button class="motion-toggle" id="motionToggle" type="button" aria-controls="top">
+        <span class="motion-icon" aria-hidden="true">&#10073;&#10073;</span>
+        <span id="motionToggleLabel">Pause motion</span>
+      </button>
+      <a class="scroll-hint" href="#sports" aria-label="Scroll to sports">
+        <span aria-hidden="true">&darr;</span>
+      </a>
+    </section>
+
+    <!-- ============================= MARQUEE ============================= -->
+    <div class="marquee" id="sports" aria-label="Sports at the fest: cricket, football and kabaddi">
+      <div class="marquee-track">
+        <span>Cricket</span><span aria-hidden="true">&#10038;</span>
+        <span>Football</span><span aria-hidden="true">&#10038;</span>
+        <span>Kabaddi</span><span aria-hidden="true">&#10038;</span>
+        <span>Register your team</span><span aria-hidden="true">&#10038;</span>
+        <span>Cricket</span><span aria-hidden="true">&#10038;</span>
+        <span>Football</span><span aria-hidden="true">&#10038;</span>
+        <span>Kabaddi</span><span aria-hidden="true">&#10038;</span>
+        <span>Register your team</span><span aria-hidden="true">&#10038;</span>
+      </div>
+    </div>
+
+    <!-- ============================= REGISTER STUB ============================= -->
+    <section class="register" id="register" aria-labelledby="register-heading">
+      <div class="register-card reveal-static">
+        <p class="register-eyebrow">Next step</p>
+        <h2 id="register-heading">Register your team</h2>
+        <p class="register-copy">
+          This is the hero prototype &mdash; the registration form lands here next.
+          To wire it up, we need the fest details from your side:
+        </p>
+        <ul class="need-list">
+          <li><strong>Final sports list</strong> &mdash; cricket, football, kabaddi, and anything else?</li>
+          <li><strong>Team size &amp; fee</strong> per sport, and the registration last date</li>
+          <li><strong>Event dates &amp; venue</strong> &mdash; goes straight into the pills above</li>
+          <li><strong>Form fields</strong> &mdash; captain name, phone, college, players list?</li>
+        </ul>
+        <button class="btn btn-primary" type="button" disabled aria-disabled="true">Registration form &mdash; coming next</button>
+        <p class="register-note">Where should submissions go &mdash; a spreadsheet, email, or a database?</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>MLCI Sports Fest &middot; Registration hero prototype</p>
+    <p class="footer-note">Animated sky adapted from <a href="https://www.23rd.dev/docs/components/shader-sky" target="_blank" rel="noreferrer">Shader Sky by 23rd.dev</a> &mdash; check its terms before production use.</p>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,286 @@
+import { useState, type ReactNode } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Check, Clock, Home, Lock, LogOut, Plus, User, X } from "lucide-react";
+import { CURRENT_USER, fmtOf, byId, type Team } from "../data/mock";
+
+export function Avatar({ ini, bg, s = 38 }: { ini: string; bg?: string; s?: number }) {
+  return (
+    <span
+      className="avatar"
+      style={{ width: s, height: s, background: bg ?? "var(--canary)", fontSize: s >= 36 ? 13 : 11 }}
+      aria-hidden="true"
+    >
+      {ini}
+    </span>
+  );
+}
+
+export function BtnP({
+  children,
+  to,
+  onClick,
+  type = "button",
+  disabled,
+}: {
+  children: ReactNode;
+  to?: string;
+  onClick?: () => void;
+  type?: "button" | "submit";
+  disabled?: boolean;
+}) {
+  if (to)
+    return (
+      <Link className="btn-p" to={to}>
+        {children}
+      </Link>
+    );
+  return (
+    <button className="btn-p" type={type} onClick={onClick} disabled={disabled}>
+      {children}
+    </button>
+  );
+}
+
+export function BtnO({
+  children,
+  to,
+  onClick,
+  dangerText,
+}: {
+  children: ReactNode;
+  to?: string;
+  onClick?: () => void;
+  dangerText?: boolean;
+}) {
+  const cls = dangerText ? "btn-o danger-text" : "btn-o";
+  if (to)
+    return (
+      <Link className={cls} to={to}>
+        {children}
+      </Link>
+    );
+  return (
+    <button className={cls} type="button" onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+export type TeamVisualState = "forming" | "slots" | "full" | "sent";
+
+export function StatusPill({ state, slotsLeft }: { state: TeamVisualState; slotsLeft?: number }) {
+  if (state === "full")
+    return (
+      <span className="pill pill-full">
+        <Check size={13} strokeWidth={3} /> FULL
+      </span>
+    );
+  if (state === "sent")
+    return (
+      <span className="pill pill-sent">
+        <Clock size={13} strokeWidth={2.5} /> REQUEST SENT
+      </span>
+    );
+  if (state === "slots")
+    return (
+      <span className="pill pill-slots">
+        {slotsLeft} SLOT{slotsLeft === 1 ? "" : "S"} LEFT
+      </span>
+    );
+  return <span className="pill pill-forming">FORMING</span>;
+}
+
+export function ProgressBar({ value, max }: { value: number; max: number }) {
+  const pct = Math.min(100, Math.round((value / Math.max(1, max)) * 100));
+  return (
+    <div className="progress" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
+      <div style={{ width: pct + "%" }} />
+    </div>
+  );
+}
+
+export function TeamCard({ team }: { team: Team }) {
+  const fmt = fmtOf(team);
+  const captain = byId(team.captainId);
+  const joined = team.memberIds.length;
+  const slotsLeft = fmt.squadSize - joined;
+  const [sent, setSent] = useState(false);
+  const state: TeamVisualState =
+    team.status === "full" || slotsLeft <= 0 ? "full" : sent ? "sent" : slotsLeft === 1 ? "slots" : "forming";
+  const memberPreview = team.memberIds.slice(0, 3).map(byId);
+
+  return (
+    <article className="team-card">
+      <div className="toprow">
+        <span className="pill pill-sport" style={{ background: `var(--${fmt.tintVar.replace("--", "")})` }}>
+          {fmt.sport.toUpperCase()}
+          {fmt.kind === "duo" ? " · DOUBLES" : ""}
+        </span>
+        <StatusPill state={state} slotsLeft={slotsLeft} />
+      </div>
+      <h3>
+        <Link to={`/app/team/${team.id}`} style={{ color: "inherit", textDecoration: "none" }}>
+          {team.name}
+        </Link>
+      </h3>
+      <div className="caprow">
+        <Avatar ini={captain.initials} bg={`var(${fmt.tintVar})`} s={36} />
+        <div>
+          <div className="caplbl">CAPTAIN</div>
+          <div className="capname">{captain.name}</div>
+        </div>
+      </div>
+      <div className="membersrow">
+        {memberPreview.map((m) => (
+          <Avatar key={m.id} ini={m.initials} bg="var(--tint-sky)" s={28} />
+        ))}
+        <span>{joined} joined</span>
+      </div>
+      <div>
+        <div className="proglabels">
+          <span>Squad</span>
+          <b>
+            {joined} / {fmt.squadSize}
+          </b>
+        </div>
+        <ProgressBar value={joined} max={fmt.squadSize} />
+      </div>
+      <div className="cardfoot">
+        <span className="hint">{state === "full" ? "Squad complete" : "Tap join — captain sees your phone"}</span>
+        {state === "full" ? (
+          <span className="full-btn">
+            <Check size={14} strokeWidth={3} /> Team full
+          </span>
+        ) : state === "sent" ? (
+          <span className="sent-btn">
+            <Clock size={14} /> Request sent
+          </span>
+        ) : (
+          <button type="button" className="join-btn" onClick={() => setSent(true)}>
+            I want to join
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function FieldLabel({ children }: { children: ReactNode }) {
+  return <span className="lbl">{children}</span>;
+}
+
+export function LockedField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="field">
+      <span className="lbl">{label}</span>
+      <div className="locked-box">
+        <span>{value}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700 }}>
+          <Lock size={12} /> organisers set
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function SideNav({ active }: { active: string }) {
+  const navigate = useNavigate();
+  const item = (key: string, label: string, badge?: string) => (
+    <NavLink
+      key={key}
+      to={key === "feed" ? "/app" : key === "my" ? "/app/team/t1" : key === "create" ? "/app/create" : "/app/profile"}
+      className={active === key ? "navitem active" : "navitem"}
+    >
+      <span>{label}</span>
+      {badge ? <span className="nav-badge">{badge}</span> : null}
+    </NavLink>
+  );
+  return (
+    <aside className="sidenav">
+      <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+        <div className="brand-row">
+          <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+          <span className="brand-name">MLCOE Sports</span>
+        </div>
+        <nav className="navlist" aria-label="Student">
+          {item("feed", "Teams in my branch")}
+          {item("my", "My Teams", "2")}
+          {item("create", "Create a Team")}
+          {item("profile", "Profile")}
+          <span className="navitem nav-admin-locked" aria-disabled="true">
+            <span>Admin Portal</span>
+            <small>organisers only</small>
+          </span>
+        </nav>
+      </div>
+      <div className="usercard">
+        <div className="urow">
+          <Avatar ini={CURRENT_USER.initials} s={38} />
+          <div>
+            <div className="uname">{CURRENT_USER.name}</div>
+            <div className="usub">
+              {CURRENT_USER.branch} · {CURRENT_USER.year} · Roll {CURRENT_USER.roll}
+            </div>
+          </div>
+        </div>
+        <div className="uphone">Phone {CURRENT_USER.phone}</div>
+        <button
+          type="button"
+          className="logout"
+          onClick={() => navigate("/login")}
+          style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+        >
+          <LogOut size={13} /> Log out →
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+export function AppBarM({ title, backTo }: { title: string; backTo?: string }) {
+  return (
+    <header className="appbar-m" style={{ background: "var(--blk)", height: 60, padding: "0 16px", alignItems: "center", justifyContent: "space-between" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {backTo ? (
+          <Link to={backTo} aria-label="Go back" style={{ color: "var(--canary)", display: "inline-flex" }}>
+            <X size={0} className="lucide" style={{ display: "none" }} />
+            <span style={{ fontSize: 20, fontWeight: 800 }}>←</span>
+          </Link>
+        ) : (
+          <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+        )}
+        <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "#fff" }}>{title}</span>
+      </div>
+      <Avatar ini={CURRENT_USER.initials} s={34} />
+    </header>
+  );
+}
+
+export function MobileTabBar({ active }: { active: string }) {
+  const tabs = [
+    { key: "feed", label: "Feed", to: "/app", icon: <Home size={18} /> },
+    { key: "my", label: "My Teams", to: "/app/team/t1", icon: <User size={18} />, badge: "2" },
+    { key: "create", label: "Create", to: "/app/create", icon: <Plus size={18} /> },
+    { key: "profile", label: "Profile", to: "/app/profile", icon: <User size={18} /> },
+  ];
+  return (
+    <nav className="tabbar" aria-label="Student mobile">
+      {tabs.map((t) => (
+        <NavLink key={t.key} to={t.to} className={active === t.key ? "active" : undefined}>
+          {t.icon}
+          <span>{t.label}</span>
+          {t.badge ? <span className="tab-badge">{t.badge}</span> : null}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+export function InfoStrip({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="infostrip">
+      {icon}
+      <div>{children}</div>
+    </div>
+  );
+}
