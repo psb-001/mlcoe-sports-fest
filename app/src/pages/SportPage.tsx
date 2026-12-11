@@ -344,7 +344,6 @@ export default function SportPage() {
                 <p className="section-kicker">Rules of the game / 05</p>
                 <h2 id="sportpage-rules-title">Know the <em>rules.</em></h2>
               </div>
-              <p>The essentials for {meta.name} at MLCOE Sports Fest - full rulebook shared with captains at the managers&rsquo; meet.</p>
             </div>
             <div className="sportpage-rules-grid">
               {meta.rules.map((rule, i) => (
