@@ -1,6 +1,6 @@
-/* Dashboard redesign v2 ("Clean Matchday") — light, calm, professional
+/* Dashboard redesign v2 ("Clean Matchday") - light, calm, professional
    app shell scoped to .shell (student area + admin portal, whose root is
-   also .shell; login is untouched — it has its own stylesheet).
+   also .shell; login is untouched - it has its own stylesheet).
    Fixes: card footers pinned to row bottoms, no tilts anywhere, single-line
    nav labels, aligned pagehead controls, ellipsis team names. */
 

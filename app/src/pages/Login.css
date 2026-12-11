@@ -1,4 +1,4 @@
-/* Login page — sticker/sky language matching the landing hero.
+/* Login page - sticker/sky language matching the landing hero.
    All rules scoped under .login-page so dashboard styles in app.css are
    untouched. Shared primitives (.btn-p/.input/.field) get sticker skins
    here only. */
@@ -40,6 +40,8 @@
 .login-sky-brand em { font-style: normal; font-weight: 600; }
 .login-sky-mid { position: relative; z-index: 2; width: min(470px, 100%); margin-inline: auto; margin-block: auto; padding-block: 16px; }
 .login-sky-sticker { width: min(100%, 520px); height: auto; display: block; filter: drop-shadow(0 16px 30px rgb(16 24 40 / .35)); }
+.login-sky-crest-link { display: flex; justify-content: center; margin-bottom: 22px; }
+.login-sky-crest { height: 150px; width: auto; display: block; filter: drop-shadow(0 10px 22px rgb(16 24 40 / .3)); }
 .login-sky-mid .visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .login-sky-pill {
   display: inline-flex; align-items: center; gap: 8px;
@@ -232,6 +234,7 @@
   .login-page { flex-direction: column; }
   .login-sky { position: static; height: auto; width: 100%; padding: 24px 22px 0; }
   .login-sky-mid { padding-block: 18px; }
+  .login-sky-crest { height: 100px; }
   .login-sky h1 { font-size: clamp(38px, 11vw, 52px); }
   .login-sky-copy { font-size: 15.5px; }
   .login-team-art { margin-top: 18px; }

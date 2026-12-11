@@ -146,7 +146,7 @@ export function TeamCard({ team }: { team: Team }) {
         <ProgressBar value={joined} max={fmt.squadSize} />
       </div>
       <div className="cardfoot">
-        <span className="hint">{state === "full" ? "Squad complete" : "Tap join — captain sees your phone"}</span>
+        <span className="hint">{state === "full" ? "Squad complete" : "Tap join - captain sees your phone"}</span>
         {state === "full" ? (
           <span className="full-btn">
             <Check size={14} strokeWidth={3} /> Team full
@@ -201,7 +201,7 @@ export function SideNav({ active }: { active: string }) {
     <aside className="sidenav">
       <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
         <div className="brand-row">
-          <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+          <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
           <span className="brand-name">MLCOE <em>Sports</em></span>
         </div>
         <nav className="navlist" aria-label="Student">
@@ -250,7 +250,7 @@ export function AppBarM({ title, backTo }: { title: string; backTo?: string }) {
             <span style={{ fontSize: 20, fontWeight: 800 }}>←</span>
           </Link>
         ) : (
-          <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+          <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
         )}
         <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "#fff" }}>{title}</span>
       </div>

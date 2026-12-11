@@ -1,4 +1,4 @@
-// @ts-nocheck — vendored 23rd.dev Shader Sky engine (JS build), kept as-is.
+// @ts-nocheck - vendored 23rd.dev Shader Sky engine (JS build), kept as-is.
 const LIGHT_COLORS = ["#2478C8", "#8ECBF2", "#F7FBFF", "#C5D8EC"];
 const DARK_COLORS = ["#9AA3AD", "#C8CED4", "#5C6570", "#3F4750"];
 const LIGHT_FALLBACK = {
@@ -464,7 +464,7 @@ function createShaderSky(canvas, initial = {}) {
     return Math.min(1, pulse(s) + 0.65 * pulse(s - 0.16));
   };
   const shown = () => onScreen && document.visibilityState !== "hidden";
-  const moving = () => shown() && !reduce;
+  const moving = () => shown() && !reduce && !options.paused;
   function wake() {
     if (raf || destroyed || lost) return;
     last = performance.now();
@@ -539,7 +539,7 @@ function createShaderSky(canvas, initial = {}) {
     const glassPx = Math.max(2, options.glassSize ?? 7) * pixelScale;
     gl.uniform2f(uResolution, canvas.width, canvas.height);
     gl.uniform1f(uTime, time);
-    gl.uniform1f(uSpeed, reduce ? 0 : options.speed ?? 0.1);
+    gl.uniform1f(uSpeed, reduce || options.paused ? 0 : options.speed ?? 0.1);
     gl.uniform1f(uCoverage, Math.min(1, Math.max(0, options.coverage ?? 0.5)));
     gl.uniform1f(uIntensity, Math.min(1, Math.max(0, options.intensity ?? 0.9)));
     gl.uniform1f(uAmount, Math.min(1, Math.max(0, options.amount ?? 0.5)));
@@ -559,7 +559,7 @@ function createShaderSky(canvas, initial = {}) {
     gl.uniform1f(uFlash, flashAt(clock * 1e3));
     gl.uniform2f(uFlashPos, strike.x, strike.y);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-    if (live || easing && shown()) raf = requestAnimationFrame(tick);
+    if (live || (easing && shown() && !options.paused)) raf = requestAnimationFrame(tick);
   };
   const redraw = () => {
     if (destroyed || lost) return;

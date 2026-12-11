@@ -9,68 +9,68 @@ import './SportPage.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
-/* Public sport page data — mirrors the landing lineup in LandingPage.tsx.
+/* Public sport page data - mirrors the landing lineup in LandingPage.tsx.
    Keep name/tagline/detail/squad/color in sync with the landing cards. */
 interface SportMeta {
   name: string; tagline: string; detail: string; squad: string;
   img: string; color: string; rot: number; rules: string[];
 }
 const SPORT_META: Record<string, SportMeta> = {
-  football: { name: 'Football', tagline: 'The beautiful game', detail: '11-a-side', squad: 'Squad of 15', img: '/sports/football.png', color: '#bfe0ff', rot: -3, rules: [
+  football: { name: 'Football', tagline: 'The beautiful game', detail: '11-a-side', squad: 'Squad of 15', img: '/sports/football.webp', color: '#bfe0ff', rot: -3, rules: [
     '11 players per side on the field; squads carry 15 for the fest.',
-    'Score by getting the ball into the opposition goal — most goals at full time wins.',
+    'Score by getting the ball into the opposition goal - most goals at full time wins.',
     'No deliberate handball. Fouls give free-kicks; serious fouls can mean a red card.',
     'Standard laws apply, including offside in the attacking half.',
     'Match duration, substitutions and tie-breakers are confirmed by the organisers before kickoff.',
   ] },
-  cricket: { name: 'Cricket', tagline: 'Bat. Ball. Glory.', detail: '11-a-side', squad: 'Squad of 15', img: '/sports/cricket.png', color: '#ffe49a', rot: 2, rules: [
+  cricket: { name: 'Cricket', tagline: 'Bat. Ball. Glory.', detail: '11-a-side', squad: 'Squad of 15', img: '/sports/cricket.webp', color: '#ffe49a', rot: 2, rules: [
     '11 players per side; squads carry 15 for the fest.',
-    'Batting team scores runs, bowling team defends its wickets — most runs wins.',
+    'Batting team scores runs, bowling team defends its wickets - most runs wins.',
     'Limited-overs format. Overs per match are confirmed by the organisers.',
     'Standard laws apply, including no-balls, wides and LBW decisions by the umpire.',
     'Teams must report in full kit at the toss time shared in the fixtures.',
   ] },
-  volleyball: { name: 'Volleyball', tagline: 'Six up. All heart.', detail: '6-a-side', squad: 'Squad of 12', img: '/sports/volleyball.png', color: '#ffb59d', rot: -2, rules: [
+  volleyball: { name: 'Volleyball', tagline: 'Six up. All heart.', detail: '6-a-side', squad: 'Squad of 12', img: '/sports/volleyball.webp', color: '#ffb59d', rot: -2, rules: [
     '6 players on court per team; squads carry 12 for the fest.',
-    'Rally scoring — every rally earns a point. Sets are to 25 points (decider to 15).',
+    'Rally scoring - every rally earns a point. Sets are to 25 points (decider to 15).',
     'A team gets a maximum of three touches to send the ball over the net.',
     'Rotation is compulsory every time your team wins back the serve.',
     'Serve faults, net touches and centre-line faults follow standard volleyball rules.',
   ] },
-  kabaddi: { name: 'Kabaddi', tagline: 'One breath. One raid.', detail: '7 on court', squad: 'Squad of 12', img: '/sports/kabaddi.png', color: '#ffc9d9', rot: 3, rules: [
+  kabaddi: { name: 'Kabaddi', tagline: 'One breath. One raid.', detail: '7 on court', squad: 'Squad of 12', img: '/sports/kabaddi.webp', color: '#ffc9d9', rot: 3, rules: [
     '7 players on court per team; squads carry 12 for the fest.',
     'The raider must chant "kabaddi kabaddi" in a single breath while crossing into the opposition half.',
     'Touch a defender and return to your half safely to score. Get caught and the defence scores.',
     'Defenders must form a chain by holding hands while tackling the raider.',
-    'One empty raid in a row earns nothing — play passive and the umpire calls it.',
+    'One empty raid in a row earns nothing - play passive and the umpire calls it.',
   ] },
-  'kho-kho': { name: 'Kho-Kho', tagline: 'Chase. Dodge. Repeat.', detail: '9 on court', squad: 'Squad of 12', img: '/sports/kho-kho.png', color: '#b9efd2', rot: -3, rules: [
+  'kho-kho': { name: 'Kho-Kho', tagline: 'Chase. Dodge. Repeat.', detail: '9 on court', squad: 'Squad of 12', img: '/sports/kho-kho.webp', color: '#b9efd2', rot: -3, rules: [
     '9 chasers on court per turn; squads carry 12 for the fest.',
     'Chasers sit in alternate directions and relay the next chaser with a "kho" and a tap.',
     'Defenders enter in batches of three and dodge to survive the turn.',
     'An active chaser may not cross the central lane except through a kho.',
-    'Tagging all defenders ends the turn early — turns alternate between chasing and defending.',
+    'Tagging all defenders ends the turn early - turns alternate between chasing and defending.',
   ] },
-  badminton: { name: 'Badminton', tagline: 'Fast hands win it.', detail: 'Single · Double · Mixed', squad: 'Pairs for doubles', img: '/sports/badminton.png', color: '#d9ccff', rot: 2, rules: [
-    'Formats: singles, doubles and mixed doubles — bring your partner for the doubles events.',
+  badminton: { name: 'Badminton', tagline: 'Fast hands win it.', detail: 'Single · Double · Mixed', squad: 'Pairs for doubles', img: '/sports/badminton.webp', color: '#d9ccff', rot: 2, rules: [
+    'Formats: singles, doubles and mixed doubles - bring your partner for the doubles events.',
     'Rally scoring to 21 points; matches are best of 3 games.',
     'Serve diagonally into the correct service box, shuttle below waist height at contact.',
     'A fault if the shuttle lands out, hits the net and drops, or is struck twice.',
     'Players change ends between games; the decider switches at 11 points.',
   ] },
-  'table-tennis': { name: 'Table Tennis', tagline: 'Blink and miss it.', detail: 'Single · Double · Mixed', squad: 'Pairs for doubles', img: '/sports/table-tennis.png', color: '#a8e6f5', rot: -2, rules: [
-    'Formats: singles, doubles and mixed doubles — bring your partner for the doubles events.',
+  'table-tennis': { name: 'Table Tennis', tagline: 'Blink and miss it.', detail: 'Single · Double · Mixed', squad: 'Pairs for doubles', img: '/sports/table-tennis.webp', color: '#a8e6f5', rot: -2, rules: [
+    'Formats: singles, doubles and mixed doubles - bring your partner for the doubles events.',
     'Games are to 11 points; matches are best of 5 games unless announced otherwise.',
     'Serve alternates every 2 points. In doubles, serve diagonally across the table.',
-    'Let the ball bounce once on your side before hitting it — no volleying.',
+    'Let the ball bounce once on your side before hitting it - no volleying.',
     'White edges and corners are in. A ball touching the net cord on serve is a let and is re-served.',
   ] },
-  chess: { name: 'Chess', tagline: 'Every move matters.', detail: 'Single entry', squad: 'One board, one brain', img: '/sports/chess.png', color: '#d8dbe8', rot: 3, rules: [
-    'Single entry — one player, one board, one brain.',
+  chess: { name: 'Chess', tagline: 'Every move matters.', detail: 'Single entry', squad: 'One board, one brain', img: '/sports/chess.webp', color: '#d8dbe8', rot: 3, rules: [
+    'Single entry - one player, one board, one brain.',
     'Standard FIDE laws of chess apply, including touch-move.',
     'Clock format (rapid or classical) is confirmed by the organisers before round one.',
     'Win by checkmate or on time; draws follow standard stalemate and repetition rules.',
-    'Arrive before your round starts — a late arrival can forfeit the game by organiser ruling.',
+    'Arrive before your round starts - a late arrival can forfeit the game by organiser ruling.',
   ] },
 };
 
@@ -99,7 +99,7 @@ export default function SportPage() {
   useEffect(() => {
     if (!meta) return;
     const previousTitle = document.title;
-    document.title = `${meta.name} — MLCOE Sports Fest`;
+    document.title = `${meta.name} - MLCOE Sports Fest`;
     return () => { document.title = previousTitle; };
   }, [meta]);
 
@@ -194,7 +194,7 @@ export default function SportPage() {
               <Link className="sportpage-btn sportpage-btn--primary" to={`/login?next=${encodeURIComponent(`/app?sport=${meta.name}`)}`}>Log in <span aria-hidden="true">&rarr;</span></Link>
               <a className="sportpage-btn sportpage-btn--ghost" href="#teams">See registered teams <span aria-hidden="true">&darr;</span></a>
             </div>
-            <p className="sportpage-hero-note sportpage-stagger">Login is only for students who want to participate, form a team, or create one &mdash; everything here is open to browse.</p>
+            <p className="sportpage-hero-note sportpage-stagger">Login is only for students who want to participate, form a team, or create one - everything here is open to browse.</p>
           </div>
           <div className="sportpage-artwrap" aria-hidden="true">
             <span className="sportpage-ring sportpage-ring--outer" />
@@ -243,7 +243,7 @@ export default function SportPage() {
             ) : (
               <div className="sportpage-empty reveal-item">
                 <p className="sportpage-empty-title">No {meta.name} teams registered yet</p>
-                <p>Be the first captain to form one &mdash; log in, tap Create team, and your squad goes straight onto this teamsheet.</p>
+                <p>Be the first captain to form one - log in, tap Create team, and your squad goes straight onto this teamsheet.</p>
                 <Link className="sportpage-btn sportpage-btn--primary" to={`/login?next=${encodeURIComponent(`/app/create?sport=${meta.name}`)}`}>Log in to create a team <span aria-hidden="true">&rarr;</span></Link>
               </div>
             )}
@@ -259,8 +259,8 @@ export default function SportPage() {
                 <h2 id="sportpage-fixtures-title">Road to the <em>final.</em></h2>
               </div>
               <p>{sportFixtures.length > 0
-                ? 'Fixtures are drawn by the organisers — dates, venues and scores update here as matches are played.'
-                : 'Dates & venue drop here once announced — the match-ups line up as soon as teams register.'}</p>
+                ? 'Fixtures are drawn by the organisers - dates, venues and scores update here as matches are played.'
+                : 'Dates & venue drop here once announced - the match-ups line up as soon as teams register.'}</p>
             </div>
             {sportFixtures.length > 0 && (
               <div className="sportpage-match-grid">
@@ -270,7 +270,7 @@ export default function SportPage() {
                     <p className="sportpage-match-teams">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
                     <p className="sportpage-match-meta">
                       {formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}
-                      {fx.scoreA || fx.scoreB ? <> &middot; <b>{fx.scoreA || '—'} – {fx.scoreB || '—'}</b></> : null}
+                      {fx.scoreA || fx.scoreB ? <> &middot; <b>{fx.scoreA || '-'} – {fx.scoreB || '-'}</b></> : null}
                     </p>
                   </article>
                 ))}
@@ -286,7 +286,7 @@ export default function SportPage() {
               ))}
             </ol>
             {sportFixtures.length === 0 && (
-              <p className="sportpage-fixture-note reveal-item">No fixtures yet &mdash; match-ups are drawn once teams register for {meta.name}.</p>
+              <p className="sportpage-fixture-note reveal-item">No fixtures yet - match-ups are drawn once teams register for {meta.name}.</p>
             )}
           </div>
         </section>
@@ -299,7 +299,7 @@ export default function SportPage() {
                 <p className="section-kicker">Rules of the game / 03</p>
                 <h2 id="sportpage-rules-title">Know the <em>rules.</em></h2>
               </div>
-              <p>The essentials for {meta.name} at MLCOE Sports Fest &mdash; full rulebook shared with captains at the managers&rsquo; meet.</p>
+              <p>The essentials for {meta.name} at MLCOE Sports Fest - full rulebook shared with captains at the managers&rsquo; meet.</p>
             </div>
             <div className="sportpage-rules-grid">
               {meta.rules.map((rule, i) => (

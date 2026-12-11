@@ -1,4 +1,4 @@
-/* MLCOE app UI (login / student dashboard / admin) — Miro × Nike clean system:
+/* MLCOE app UI (login / student dashboard / admin) - Miro × Nike clean system:
    hairline borders, soft shadows, black pills, canary highlights. */
 
 .btn-p,
@@ -541,7 +541,7 @@
   flex-direction: column;
   gap: 16px;
 }
-.form-card h3 {
+.form-card h3, .form-card h2 {
   font-family: var(--font-display);
   font-size: 21px;
   font-weight: 800;

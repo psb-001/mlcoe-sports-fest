@@ -1,13 +1,19 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import LandingPage from "./landing/LandingPage";
 import Login from "./pages/Login";
-import { AppShell, FeedPage, CreateTeamPage, TeamDetailPage, ProfilePage } from "./pages/StudentPages";
-import AdminPage from "./pages/Admin";
-import SportPage from "./pages/SportPage";
+/* Route-level code splitting: landing + login stay in the first paint,
+   the student app / admin portal / sport pages load on navigation. */
+const AppShell = lazy(() => import("./pages/StudentPages").then((m) => ({ default: m.AppShell })));
+const FeedPage = lazy(() => import("./pages/StudentPages").then((m) => ({ default: m.FeedPage })));
+const CreateTeamPage = lazy(() => import("./pages/StudentPages").then((m) => ({ default: m.CreateTeamPage })));
+const TeamDetailPage = lazy(() => import("./pages/StudentPages").then((m) => ({ default: m.TeamDetailPage })));
+const ProfilePage = lazy(() => import("./pages/StudentPages").then((m) => ({ default: m.ProfilePage })));
+const AdminPage = lazy(() => import("./pages/Admin"));
+const SportPage = lazy(() => import("./pages/SportPage"));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -26,21 +32,42 @@ function useSmoothScroll() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
     const t = window.setTimeout(() => ScrollTrigger.refresh(), 350);
+    /* Cross-route hash targets (e.g. /sport/x -> /#sports): Lenis anchors
+       only handle same-page hashes, and the target mounts with the new
+       route after this effect runs, so retry briefly until it exists. */
+    let raf2 = 0;
+    let retry: number | undefined;
+    if (location.hash) {
+      const targetId = decodeURIComponent(location.hash.slice(1));
+      const go = (attempt: number) => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          lenis.scrollTo(el, { immediate: true });
+          return;
+        }
+        if (attempt < 20) retry = window.setTimeout(() => go(attempt + 1), 50);
+      };
+      raf2 = requestAnimationFrame(() => go(0));
+    }
     return () => {
       window.clearTimeout(t);
+      if (retry) window.clearTimeout(retry);
+      cancelAnimationFrame(raf2);
       gsap.ticker.remove(tick);
       gsap.ticker.lagSmoothing(500, 33);
       lenis.destroy();
     };
-  }, [location.pathname]);
+  }, [location.pathname, location.hash]);
 }
 
 /** SPA navigation keeps the old scroll position (e.g. landing sports grid
  *  -> sport page would land mid-page). Reset to top on pathname change;
  *  same-page hash links (#sports / #how) are unaffected. */
 function ScrollToTop() {
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [pathname]);
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname, hash]);
   return null;
 }
 
@@ -48,6 +75,7 @@ export default function App() {
   useSmoothScroll();
   return (<>
     <ScrollToTop />
+    <Suspense fallback={<div style={{ minHeight: "100svh", display: "grid", placeItems: "center", fontFamily: "var(--font-display)", fontWeight: 800 }} role="status">Loading…</div>}>
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/sport/:slug" element={<SportPage />} />
@@ -61,5 +89,6 @@ export default function App() {
       <Route path="/admin" element={<AdminPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   </>);
 }

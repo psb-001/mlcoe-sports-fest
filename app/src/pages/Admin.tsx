@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Check, Clock, Pencil, Plus, Trash2, X } from "lucide-react";
 import { JOIN_REQUESTS, SPORT_FORMATS, STUDENTS, TEAMS, byId, fmtOf } from "../data/mock";
 import {
@@ -8,15 +8,17 @@ import {
   type Fixture, type FixtureStatus,
 } from "../data/fixtures";
 import { Avatar } from "../components/ui";
-import "./Dashboard.css"; /* .shell chrome (light sidebar/cards) — admin root is also .shell */
+import "./Dashboard.css"; /* .shell chrome (light sidebar/cards) - admin root is also .shell */
 import "./Admin.css";
 
 const ADMIN = STUDENTS.find((s) => s.role === "admin") ?? STUDENTS[0];
 
 export default function AdminPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [authed] = useState(() => {
-    try { return sessionStorage.getItem("mlcoe-admin-auth") === "1"; } catch { return false; }
+    try { if (sessionStorage.getItem("mlcoe-admin-auth") === "1") return true; } catch { /* fall through to router state */ }
+    return (location.state as { admin?: boolean } | null)?.admin === true;
   });
   const [adminNav, setAdminNav] = useState("overview");
   const fxFormRef = useRef<HTMLFormElement | null>(null);
@@ -115,18 +117,18 @@ export default function AdminPage() {
     setFxScoreA(fx.scoreA);
     setFxScoreB(fx.scoreB);
     setFxError("");
-    /* The form sits above the list — bring it into view so the edit is obvious. */
+    /* The form sits above the list - bring it into view so the edit is obvious. */
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     fxFormRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   };
   const submitFx = (e: FormEvent) => {
     e.preventDefault();
     if (!fxTeamA || !fxTeamB) { setFxError("Pick both teams for this fixture."); return; }
-    if (fxTeamA === fxTeamB) { setFxError("A team can't play itself — pick two different teams."); return; }
+    if (fxTeamA === fxTeamB) { setFxError("A team can't play itself - pick two different teams."); return; }
     const duplicate = fixtures.some((f) =>
       f.id !== editingId && f.formatCode === fxFormat && f.stage === fxStage &&
       ((f.teamAId === fxTeamA && f.teamBId === fxTeamB) || (f.teamAId === fxTeamB && f.teamBId === fxTeamA)));
-    if (duplicate) { setFxError("These two teams already have a fixture at this stage — pick a different pairing or stage."); return; }
+    if (duplicate) { setFxError("These two teams already have a fixture at this stage - pick a different pairing or stage."); return; }
     const base: Fixture = {
       id: editingId ?? `fx-${Date.now()}`,
       sport: fxSport, formatCode: fxFormat, teamAId: fxTeamA, teamBId: fxTeamB,
@@ -158,7 +160,7 @@ export default function AdminPage() {
       <aside className="sidenav">
         <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
           <div className="brand-row">
-            <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+            <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
             <div>
               <div className="brand-name">MLCOE <em>Sports</em></div>
               <span
@@ -214,7 +216,7 @@ export default function AdminPage() {
         </div>
       </aside>
 
-      {/* Mobile chrome — the sidebar is hidden ≤980px, so nav + logout live here */}
+      {/* Mobile chrome - the sidebar is hidden ≤980px, so nav + logout live here */}
       <header className="appbar-m admin-appbar-m">
         <span className="appbar-title">Admin <em>Portal</em></span>
         <button
@@ -236,7 +238,7 @@ export default function AdminPage() {
           <div>
             <div className="eyebrow-txt">Admin Portal</div>
             <h1>Fest <em>control</em></h1>
-            <p className="sub">Registered teams, fixtures and join requests — everything organisers need in one place.</p>
+            <p className="sub">Registered teams, fixtures and join requests - everything organisers need in one place.</p>
           </div>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <Link className="btn-o" to="/">View public site</Link>
@@ -333,14 +335,14 @@ export default function AdminPage() {
                         {pending > 0 ? (
                           <span className="pill pill-temp"><Clock size={12} /> {pending} pending</span>
                         ) : (
-                          <span className="mut">—</span>
+                          <span className="mut">-</span>
                         )}
                       </td>
                     </tr>
                   );
                 })}
                 {filteredTeams.length === 0 ? (
-                  <tr><td colSpan={7} className="mut">No teams match — try another sport or status.</td></tr>
+                  <tr><td colSpan={7} className="mut">No teams match - try another sport or status.</td></tr>
                 ) : null}
               </tbody>
             </table>
@@ -401,7 +403,7 @@ export default function AdminPage() {
           <div className="admin-section-head">
             <div className="eyebrow-txt">Match control</div>
             <h2>Fixtures</h2>
-            <p className="admin-section-sub">Create, schedule and publish fixtures — they appear on each sport&rsquo;s public page instantly.</p>
+            <p className="admin-section-sub">Create, schedule and publish fixtures - they appear on each sport&rsquo;s public page instantly.</p>
           </div>
 
           <div className="admin-chip-row" role="group" aria-label="Filter fixtures by sport">
@@ -470,16 +472,16 @@ export default function AdminPage() {
                 <input className="input" value={fxVenue} onChange={(e) => setFxVenue(e.target.value)} placeholder="e.g. Main Football Ground" aria-label="Fixture venue" />
               </label>
               <label className="field">
-                <span className="lbl">SCORE — TEAM A</span>
-                <input className="input" value={fxScoreA} onChange={(e) => setFxScoreA(e.target.value)} placeholder="—" inputMode="numeric" aria-label="Score for team A" />
+                <span className="lbl">SCORE - TEAM A</span>
+                <input className="input" value={fxScoreA} onChange={(e) => setFxScoreA(e.target.value)} placeholder="-" inputMode="numeric" aria-label="Score for team A" />
               </label>
               <label className="field">
-                <span className="lbl">SCORE — TEAM B</span>
-                <input className="input" value={fxScoreB} onChange={(e) => setFxScoreB(e.target.value)} placeholder="—" inputMode="numeric" aria-label="Score for team B" />
+                <span className="lbl">SCORE - TEAM B</span>
+                <input className="input" value={fxScoreB} onChange={(e) => setFxScoreB(e.target.value)} placeholder="-" inputMode="numeric" aria-label="Score for team B" />
               </label>
               {fxTeams.length < 2 ? (
                 <p className="note" role="status" style={{ gridColumn: "1 / -1" }}>
-                  Needs 2 registered {fxSport} teams before a fixture can be created — currently {fxTeams.length} registered.
+                  Needs 2 registered {fxSport} teams before a fixture can be created - currently {fxTeams.length} registered.
                 </p>
               ) : null}
               {fxError ? (
@@ -508,7 +510,7 @@ export default function AdminPage() {
                   <p className="admin-fx-teams">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
                   <p className="admin-fx-meta">
                     {formatFixtureDate(fx.date)} · {fx.venue || "Venue TBC"}
-                    {fx.scoreA || fx.scoreB ? <> &middot; <b style={{ color: "var(--ink)" }}>{fx.scoreA || "—"} – {fx.scoreB || "—"}</b></> : null}
+                    {fx.scoreA || fx.scoreB ? <> &middot; <b style={{ color: "var(--ink)" }}>{fx.scoreA || "-"} – {fx.scoreB || "-"}</b></> : null}
                   </p>
                   <div className="admin-fx-btns">
                     <button type="button" className="btn-o" onClick={() => startEditFx(fx)}>
@@ -523,7 +525,7 @@ export default function AdminPage() {
             })}
           </div>
           {visibleFixtures.length === 0 ? (
-            <p className="note" role="status">No fixtures here yet — create the first one above once two teams are registered.</p>
+            <p className="note" role="status">No fixtures here yet - create the first one above once two teams are registered.</p>
           ) : null}
         </section>
 

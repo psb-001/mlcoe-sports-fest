@@ -37,7 +37,7 @@
 .admin-fx-meta { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .admin-fx-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 
-/* Mobile admin chrome — sidebar hidden ≤980px; appbar/nav shown instead.
+/* Mobile admin chrome - sidebar hidden ≤980px; appbar/nav shown instead.
    Base .appbar-m visibility comes from Dashboard.css (admin root is .shell). */
 .admin-mobile-nav { display: none; }
 .admin-appbar-m .appbar-title em {

@@ -44,7 +44,10 @@ export default function ShaderSkyCanvas({ paused = false, className }: Props) {
   }, []);
 
   useEffect(() => {
-    skyRef.current?.setOptions?.({ speed: paused ? 0 : 0.12 });
+    /* Freeze the engine clock while paused: speed 0 alone still let
+       the time-based grain shimmer, a paused option halts the clock
+       and frame scheduling entirely (one redraw, then still). */
+    skyRef.current?.setOptions?.({ paused });
   }, [paused]);
 
   return <canvas ref={canvasRef} className={className ?? "sky-canvas"} aria-hidden="true" />;

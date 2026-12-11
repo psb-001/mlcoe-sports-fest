@@ -1,4 +1,4 @@
-// Fixture store — shared by the admin fixtures manager (write) and the
+// Fixture store - shared by the admin fixtures manager (write) and the
 // public sport pages (read). Prototype persistence: localStorage; swap for
 // Supabase `fixtures` table queries in Phase 2 (same shape).
 
@@ -76,7 +76,7 @@ export function loadFixtures(): Fixture[] {
       }
     }
   } catch {
-    /* corrupted storage — fall through to seed */
+    /* corrupted storage - fall through to seed */
   }
   const seeded = seedFixtures();
   saveFixtures(seeded);
@@ -87,7 +87,7 @@ export function saveFixtures(list: Fixture[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(list));
   } catch {
-    /* storage unavailable (private mode) — fixtures simply won't persist */
+    /* storage unavailable (private mode) - fixtures simply won't persist */
   }
 }
 

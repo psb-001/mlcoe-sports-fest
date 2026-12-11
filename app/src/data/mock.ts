@@ -79,7 +79,7 @@ export const STUDENTS: UserProfile[] = [
   CURRENT_USER,
   { id: "u-sp", name: "Sneha Patil", initials: "SP", email: "sneha@college.edu", branch: "CSE", year: "SY", roll: "18", phone: "+91 99301 77890", role: "student" },
   { id: "u-rk", name: "Rohan Kulkarni", initials: "RK", email: "rohan@college.edu", branch: "MECH", year: "TY", roll: "07", phone: "+91 99871 20456", role: "student" },
-  { id: "ft", name: "Fest Captain", initials: "FT", email: "organiser@college.edu", branch: "—", year: "—", roll: "—", phone: "+91 90000 00001", role: "admin" },
+  { id: "ft", name: "Fest Captain", initials: "FT", email: "organiser@college.edu", branch: "-", year: "-", roll: "-", phone: "+91 90000 00001", role: "admin" },
   { id: "u-mj", name: "Meera Joshi", initials: "MJ", email: "meera@college.edu", branch: "ECE", year: "SY", roll: "31", phone: "+91 76780 55210", role: "student" },
   { id: "u-rm", name: "Rohan Mehta", initials: "RM", email: "rohan.m@college.edu", branch: "CSE", year: "TY", roll: "12", phone: "+91 98220 66541", role: "student" },
   { id: "u-md", name: "Mohd. Danish", initials: "MD", email: "danish@college.edu", branch: "CSE", year: "SY", roll: "25", phone: "+91 90040 88731", role: "student" },

@@ -1,6 +1,6 @@
-# MLCOE Sports Fest — Registration website
+# MLCOE Sports Fest - Registration website
 
-> **For teammates picking this up:** the real app lives in [`app/`](app/) —
+> **For teammates picking this up:** the real app lives in [`app/`](app/) -
 > React + Vite + TypeScript frontend (landing, login, student dashboard,
 > admin portal; mock data, no backend yet). Run it with:
 >
@@ -8,7 +8,7 @@
 > cd app && npm install && npm run dev
 > ```
 >
-> Start with [PLAN.md](PLAN.md) — stack decisions, data model, phased build
+> Start with [PLAN.md](PLAN.md) - stack decisions, data model, phased build
 > plan and the Supabase backend plan are all there. `DESIGN.md` (Miro) and
 > `nike/DESIGN.md` are the reference design systems we stole from.
 > The loose `index.html` / `styles.css` / `main.js` at this root are the
@@ -39,18 +39,18 @@ No build step, no dependencies. Google Fonts loads from CDN.
 
 - **Background:** volumetric drifting clouds (light theme locked), CSS gradient fallback if WebGL is unavailable.
 - **Centre:** "MLCI SPORTS" + italic "Registration" with an OPEN pill, sub-copy, primary **Register Now** button, info pills.
-- **Sides:** hand-drawn SVG sticker cards — Kabaddi (left), Football (left, lower), Cricket (right) — plus floating trophy/football badges and twinkling stars. Cards float gently and parallax with the pointer (depth-weighted).
+- **Sides:** hand-drawn SVG sticker cards - Kabaddi (left), Football (left, lower), Cricket (right) - plus floating trophy/football badges and twinkling stars. Cards float gently and parallax with the pointer (depth-weighted).
 - **Motion:** ambient loops only run without `prefers-reduced-motion`; a visible **Pause motion** toggle stills the sky, cards, stars and marquee in place. Reduced-motion visitors start static and can opt in.
 - **Responsive:** ≤980px the side cards drop into a row under the copy; ≤640px buttons stack full-width. Verified by screenshot at 1440px, 780px and 500px widths (Brave headless; a true 390px shot is blocked by Brave's minimum window width cropping, but all sizing is vw-based so it scales down proportionally).
 
 ## Credits / licence note
 
-The sky shader is adapted from 23rd.dev's Shader Sky. That repo had **no LICENSE file** when checked — the page footer credits it; confirm the terms with the author before production/commercial use.
+The sky shader is adapted from 23rd.dev's Shader Sky. That repo had **no LICENSE file** when checked - the page footer credits it; confirm the terms with the author before production/commercial use.
 
-## Next step — inputs needed from the fest team
+## Next step - inputs needed from the fest team
 
 1. Final sports list (cricket / football / kabaddi confirmed? anything else?)
 2. Event dates + venue (fills the "dropping soon" pill)
 3. Team size + fee per sport, and the registration last date
 4. Form fields (captain name, phone, college, player list?)
-5. Where submissions should land — spreadsheet, email, or a database?
+5. Where submissions should land - spreadsheet, email, or a database?

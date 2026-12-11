@@ -1,4 +1,4 @@
-/* Sport detail page (/sport/:slug) — public page, sticker-poster language
+/* Sport detail page (/sport/:slug) - public page, sticker-poster language
    matching the landing hero & sports arena. Crazy motion lives here:
    spinning burst + rings, floating athlete with pointer parallax (GSAP
    quickTo on transform; float uses the separate `translate` property so
@@ -6,7 +6,7 @@
    prefers-reduced-motion. */
 
 .sportpage { overflow-x: clip; background: var(--bone); color: var(--ink); }
-/* NOTE: no blanket `a { color: inherit }` here — it outranks the button
+/* NOTE: no blanket `a { color: inherit }` here - it outranks the button
    classes below and turned their ink labels white-on-white. Footer links
    get an explicit colour instead. */
 .sportpage .landing-footer a { color: var(--canary); }

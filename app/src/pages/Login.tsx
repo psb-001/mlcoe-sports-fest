@@ -11,10 +11,13 @@ export default function Login() {
   const root = useRef<HTMLDivElement>(null);
   const [showPwd, setShowPwd] = useState(false);
   const [remember, setRemember] = useState(true);
+  const [email, setEmail] = useState(() => {
+    try { return localStorage.getItem("mlcoe-remembered-email") ?? ""; } catch { return ""; }
+  });
 
   /* One login page, two doors: students (participate) and admins (organisers).
      Role lives in the URL (?role=admin) so deep links from the landing
-     footer / student sidebar land on the right door — and survive refresh. */
+     footer / student sidebar land on the right door - and survive refresh. */
   const role: "student" | "admin" = searchParams.get("role") === "admin" ? "admin" : "student";
   const pickRole = (next: "student" | "admin") => {
     const params = new URLSearchParams(searchParams);
@@ -28,13 +31,11 @@ export default function Login() {
       const media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
         const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-        tl.from(".login-sky-top", { y: -18, opacity: 0, duration: .55 })
-          .from(".login-sky-mid > *", { y: 30, opacity: 0, stagger: .1, duration: .65 }, "-=.25")
+        tl.from(".login-sky-mid > *", { y: 30, opacity: 0, stagger: .1, duration: .65 })
           .from(".login-team-art", { y: 46, scale: .85, opacity: 0, duration: .75, ease: "back.out(1.6)" }, "-=.45")
           
           .from(".login-back", { opacity: 0, x: 14, duration: .45 }, "-=.55")
-          .from(".login-card", { y: 28, opacity: 0, rotation: 1.5, duration: .7, ease: "back.out(1.4)" }, "-=.45")
-          .from(".login-note", { opacity: 0, duration: .5 }, "-=.35");
+          .from(".login-card", { y: 28, opacity: 0, rotation: 1.5, duration: .7, ease: "back.out(1.4)" });
       });
       return () => media.revert();
     }, root);
@@ -45,11 +46,15 @@ export default function Login() {
     e.preventDefault();
     // TEMPORARY (prototype): any email/password opens the selected portal.
     // TODO(Phase 2 / Supabase): verify credentials server-side and enforce
-    // roles from the profile claim — students via the Student tab, admins
+    // roles from the profile claim - students via the Student tab, admins
     // (role = "admin") via the Admin tab only.
+    try {
+      if (remember && email.trim()) localStorage.setItem("mlcoe-remembered-email", email.trim());
+      else localStorage.removeItem("mlcoe-remembered-email");
+    } catch { /* storage blocked - remembering is a nicety, never block login */ }
     if (role === "admin") {
-      sessionStorage.setItem("mlcoe-admin-auth", "1");
-      navigate("/admin");
+      try { sessionStorage.setItem("mlcoe-admin-auth", "1"); } catch { /* storage blocked - router state below still carries auth */ }
+      navigate("/admin", { state: { admin: true } });
       return;
     }
     // Honour a landing deep-link intent (?next=/app?sport=Cricket) so a sport
@@ -62,22 +67,13 @@ export default function Login() {
     <div ref={root} className="login-page">
       <section className="login-sky" aria-label="MLCOE Sports Fest">
         <ShaderSkyCanvas />
-        <Link className="login-sky-top" to="/" aria-label="MLCOE Sports Fest — back to hero">
-          <img className="login-sky-logo" src="/mes-logo.png" alt="Maharashtra Education Society emblem" />
-          <span className="login-sky-brand">MLCOE <em>Sports Fest</em></span>
-        </Link>
         <div className="login-sky-mid">
-          {role === "admin" ? (<>
-            <p className="login-sky-pill"><span aria-hidden="true">&#10022;</span> Organisers only</p>
-            <h1>Your team<br /><em>is waiting.</em></h1>
-            <p className="login-sky-copy">Admins manage registered teams, fixtures and seeding from here. Students — use the Student tab.</p>
-          </>) : (<>
-            <h1 className="visually-hidden">Your team is waiting</h1>
-            <img className="login-sky-sticker" src="/your-team-sticker.png" alt="Your team is waiting" />
-          </>)}
+          <h1 className="visually-hidden">Your team is waiting</h1>
+          <Link className="login-sky-crest-link" to="/" aria-label="MLCOE Sports Fest - back to hero"><img className="login-sky-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link>
+          <img className="login-sky-sticker" src="/your-team-sticker.webp" alt="Your team is waiting" />
         </div>
         <figure className="login-team-art" aria-hidden="true">
-          <img src="/sports/team-lineup.png" alt="" />
+          <img src="/sports/team-lineup.webp" alt="" />
         </figure>
       </section>
 
@@ -95,13 +91,10 @@ export default function Login() {
           </div>
           <p className="login-eyebrow"><span aria-hidden="true">&#10022;</span> {role === "admin" ? "Admin login" : "Student login"}</p>
           <h2>{role === "admin" ? <>Organisers&rsquo; <em>desk.</em></> : <>Welcome back, <em>champion.</em></>}</h2>
-          <p className="login-sub">{role === "admin"
-            ? "Admins only — manage registered teams, fixtures and student seeding. Student accounts sign in from the Student tab."
-            : "Pre-registered students only — there is no sign-up. Use your college email and the temp password from your invite slip."}</p>
           <form className="login-form" onSubmit={onSubmit}>
             <label className="field">
               <span className="lbl">{role === "admin" ? "Admin email" : "College email"}</span>
-              <input className="input" type="email" name="email" required placeholder={role === "admin" ? "organiser@college.edu" : "you@college.edu"} autoComplete="username" />
+              <input className="input" type="email" name="email" required placeholder={role === "admin" ? "organiser@college.edu" : "you@college.edu"} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
             <label className="field">
               <span className="lbl">Password</span>
@@ -137,19 +130,7 @@ export default function Login() {
               Log in <span aria-hidden="true">&rarr;</span>
             </button>
           </form>
-          <div className="login-firsttime">
-            {role === "admin" ? (<>
-              <strong>Organiser access</strong>
-              <p>Admin accounts are seeded by the fest core team &mdash; there is no sign-up at either door. Students: switch to the Student tab to join or create a team.</p>
-            </>) : (<>
-              <strong>First time?</strong>
-              <p>Your temp password is on your invite slip. Right after login you&rsquo;ll set your own password and add your phone number so captains can reach you.</p>
-            </>)}
-          </div>
         </div>
-        <p className="login-note">{role === "admin"
-          ? "Students: use the Student tab — this door opens the admin portal only."
-          : "No account? Accounts are created only by fest organisers."}</p>
         </div>
       </section>
     </div>

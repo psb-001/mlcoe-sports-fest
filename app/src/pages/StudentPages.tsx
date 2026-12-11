@@ -44,7 +44,7 @@ export function AppShell() {
                 ←
               </Link>
             ) : (
-              <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 44, width: "auto", display: "block", flex: "none", background: "var(--paper)", borderRadius: 8, padding: "3px 6px" }} />
+              <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 44, width: "auto", display: "block", flex: "none", background: "var(--paper)", borderRadius: 8, padding: "3px 6px" }} />
             )}
             <span className="appbar-title">{title}</span>
           </div>
@@ -101,7 +101,7 @@ export function FeedPage() {
       <div className="filters-row">
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {SPORT_FILTERS.map((s) => (
-            <button key={s} type="button" className={sport === s ? "chip active" : "chip"} onClick={() => { setSport(s); setSearchParams(s === "All sports" ? {} : { sport: s }, { replace: true }); }}>
+            <button key={s} type="button" className={sport === s ? "chip active" : "chip"} aria-pressed={sport === s} onClick={() => { setSport(s); setSearchParams(s === "All sports" ? {} : { sport: s }, { replace: true }); }}>
               {s}
             </button>
           ))}
@@ -124,14 +124,14 @@ export function FeedPage() {
       </div>
       {filtered.length === 0 ? (
         <p className="infoStrip" style={{ color: "var(--muted)" }}>
-          No teams match — try another sport, or start one yourself.
+          No teams match - try another sport, or start one yourself.
         </p>
       ) : null}
 
       <div className="infostrip">
         <Info size={18} color="var(--ink)" style={{ flex: "none" }} />
         <div>
-          Joining sends your <b>profile phone number</b> to that team's captain only. One pending request per team — captains approve from <b>My Teams</b>.
+          Joining sends your <b>profile phone number</b> to that team's captain only. One pending request per team - captains approve from <b>My Teams</b>.
         </div>
       </div>
     </main>
@@ -177,13 +177,13 @@ export function CreateTeamPage() {
         <div>
           <div className="eyebrow-txt">Create Team</div>
           <h1>Start a <em>new team</em></h1>
-          <p className="sub">You'll be captain. Players join by request — you approve from your inbox.</p>
+          <p className="sub">You'll be captain. Players join by request - you approve from your inbox.</p>
         </div>
       </div>
 
       {created ? (
         <div className="card form-card" role="status">
-          <h3 style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <h2 style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span
               style={{
                 width: 40,
@@ -197,15 +197,15 @@ export function CreateTeamPage() {
             >
               <Check size={20} strokeWidth={3} />
             </span>
-            “{preview.name}” is forming!
-          </h3>
+            “{preview.name}” preview ready
+          </h2>
           <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.55 }}>
-            It's now live in the {CURRENT_USER.branch} branch feed. Share the name — when someone taps “I want to join”, you'll see their name and phone in
-            My Teams. (Mock submit — no backend yet.)
+            Preview only: this team has not been saved and does not appear in the {CURRENT_USER.branch} branch
+            feed yet. (Mock submit - no backend yet. When the backend lands, sharing the name here will put
+            it in the feed and join requests will show up in My Teams.)
           </p>
           <div className="btnrow-end" style={{ justifyContent: "flex-start" }}>
-            <BtnP to="/app">View branch feed</BtnP>
-            <BtnO to="/app/team/t1">Open My Teams</BtnO>
+            <BtnP to="/app">Back to branch feed</BtnP>
           </div>
         </div>
       ) : (
@@ -236,8 +236,8 @@ export function CreateTeamPage() {
             <div className="squad-info">
               <Users size={18} style={{ flex: "none" }} />
               <span>
-                Squad size <b>{fmt.squadSize}</b> — you're member <b>1 of {fmt.squadSize}</b>
-                {fmt.squadSize > 1 ? `, ${fmt.squadSize - 1} slot${fmt.squadSize - 1 === 1 ? "" : "s"} open.` : ". Solo entry — you're done once created."}
+                Squad size <b>{fmt.squadSize}</b> - you're member <b>1 of {fmt.squadSize}</b>
+                {fmt.squadSize > 1 ? `, ${fmt.squadSize - 1} slot${fmt.squadSize - 1 === 1 ? "" : "s"} open.` : ". Solo entry - you're done once created."}
               </span>
             </div>
             <label className="field">
@@ -258,12 +258,12 @@ export function CreateTeamPage() {
           </form>
 
           <div className="create-preview-col" style={{ width: 360, maxWidth: "100%", display: "flex", flexDirection: "column", gap: 10 }}>
-            <div className="eyebrow-txt">Feed preview — how it appears</div>
+            <div className="eyebrow-txt">Feed preview - how it appears</div>
             <TeamCard team={preview} />
             <p style={{ margin: 0, color: "var(--muted)", fontSize: 14, lineHeight: 1.5 }}>
               Shown to {CURRENT_USER.branch} students in the branch feed instantly. When full, the Join button disables itself.
             </p>
-            <p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>Mock submit — creating a team doesn't save anywhere yet (backend next).</p>
+            <p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>Mock submit - creating a team doesn't save anywhere yet (backend next).</p>
             <button
               type="button"
               onClick={() => navigate("/app")}
@@ -342,7 +342,7 @@ export function TeamDetailPage() {
           <div>
             {sent ? (
               <span className="sent-btn" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <Clock size={14} /> Request sent — captain has your number
+                <Clock size={14} /> Request sent - captain has your number
               </span>
             ) : full ? (
               <span className="full-btn">
@@ -454,7 +454,7 @@ export function TeamDetailPage() {
                     >
                       {decision === "approved" ? (
                         <>
-                          <Check size={13} strokeWidth={3} /> Approved — on the squad
+                          <Check size={13} strokeWidth={3} /> Approved - on the squad
                         </>
                       ) : (
                         <>
@@ -467,7 +467,7 @@ export function TeamDetailPage() {
               );
             })}
             <small className="note">
-              Phone shows <b style={{ color: "var(--ink)" }}>only to this team's captain + admins</b> (RLS). Call them, confirm, approve — slot fills
+              Phone shows <b style={{ color: "var(--ink)" }}>only to this team's captain + admins</b> (RLS). Call them, confirm, approve - slot fills
               instantly everywhere.
             </small>
           </section>
@@ -477,7 +477,7 @@ export function TeamDetailPage() {
       <div className="infostrip">
         <Lock size={17} color="var(--ink)" style={{ flex: "none" }} />
         <div>
-          Approvals run as one transaction — team locked, capacity re-checked, member + status updated together. A squad can never overfill, even if
+          Approvals run as one transaction - team locked, capacity re-checked, member + status updated together. A squad can never overfill, even if
           two captains/admins click at once.
         </div>
       </div>
@@ -487,13 +487,13 @@ export function TeamDetailPage() {
 
 /* ---------------- profile ---------------- */
 
-function PwdField({ label, ph }: { label: string; ph: string }) {
+function PwdField({ label, ph, value, onChange }: { label: string; ph: string; value: string; onChange: (v: string) => void }) {
   const [show, setShow] = useState(false);
   return (
     <label className="field">
       <span className="lbl">{label}</span>
       <span style={{ position: "relative", display: "block" }}>
-        <input className="input pwd-mini-input" type={show ? "text" : "password"} placeholder={ph} />
+        <input className="input pwd-mini-input" type={show ? "text" : "password"} placeholder={ph} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="new-password" minLength={8} required />
         <button
           type="button"
           className="pwd-toggle-mini"
@@ -513,6 +513,9 @@ export function ProfilePage() {
   const [phone, setPhone] = useState(CURRENT_USER.phone);
   const [saved, setSaved] = useState(false);
   const [pwdDone, setPwdDone] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwdError, setPwdError] = useState<string | null>(null);
   const myTeams = TEAMS.filter((t) => t.captainId === CURRENT_USER.id || t.memberIds.includes(CURRENT_USER.id));
 
   return (
@@ -534,7 +537,7 @@ export function ProfilePage() {
             setSaved(true);
           }}
         >
-          <h3>Your details</h3>
+          <h2>Your details</h2>
           <label className="field">
             <span className="lbl">FULL NAME</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -564,7 +567,7 @@ export function ProfilePage() {
           </div>
           {saved ? (
             <p role="status" style={{ margin: 0, color: "var(--succ)", fontWeight: 700 }}>
-              <Check size={15} style={{ verticalAlign: "-2px" }} /> Saved (mock — nothing sent anywhere yet).
+              <Check size={15} style={{ verticalAlign: "-2px" }} /> Saved (mock - nothing sent anywhere yet).
             </p>
           ) : null}
           <div className="btnrow-end">
@@ -579,18 +582,34 @@ export function ProfilePage() {
             className="card form-card"
             onSubmit={(e) => {
               e.preventDefault();
+              if (newPassword.length < 8) {
+                setPwdError("Password must be at least 8 characters.");
+                setPwdDone(false);
+                return;
+              }
+              if (newPassword !== confirmPassword) {
+                setPwdError("Passwords do not match.");
+                setPwdDone(false);
+                return;
+              }
+              setPwdError(null);
               setPwdDone(true);
             }}
           >
             {!pwdDone && CURRENT_USER.mustChangePassword ? (
               <div className="banner-volt" role="status">
                 <span aria-hidden="true">⚠</span>
-                <span>First login — change your temp password to continue. (screen shown until done)</span>
+                <span>First login - change your temp password to continue. (screen shown until done)</span>
               </div>
             ) : null}
-            <h3>Set your own password</h3>
-            <PwdField label="NEW PASSWORD" ph="Min. 8 characters" />
-            <PwdField label="CONFIRM PASSWORD" ph="Repeat it" />
+            <h2>Set your own password</h2>
+            <PwdField label="NEW PASSWORD" ph="Min. 8 characters" value={newPassword} onChange={(v) => { setNewPassword(v); setPwdDone(false); setPwdError(null); }} />
+            <PwdField label="CONFIRM PASSWORD" ph="Repeat it" value={confirmPassword} onChange={(v) => { setConfirmPassword(v); setPwdDone(false); setPwdError(null); }} />
+            {pwdError ? (
+              <p role="alert" style={{ margin: 0, color: "var(--danger)", fontWeight: 700 }}>
+                {pwdError}
+              </p>
+            ) : null}
             {pwdDone ? (
               <p role="status" style={{ margin: 0, color: "var(--succ)", fontWeight: 700 }}>
                 <Check size={15} style={{ verticalAlign: "-2px" }} /> Password updated (mock).
@@ -604,7 +623,7 @@ export function ProfilePage() {
           </form>
 
           <section className="card form-card" style={{ padding: 22 }}>
-            <h3>My Teams at a glance</h3>
+            <h2>My Teams at a glance</h2>
             {myTeams.map((t) => {
               const fmt = fmtOf(t);
               const mine = t.captainId === CURRENT_USER.id;
