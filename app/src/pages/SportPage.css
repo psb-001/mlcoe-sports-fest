@@ -153,11 +153,6 @@
   -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 72%);
   mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 72%);
 }
-.sportpage-ring--inner::after {
-  content: ""; position: absolute; inset: 0;
-  background-image: radial-gradient(rgb(33 24 45 / .13) 1.6px, transparent 1.7px);
-  background-size: 15px 15px;
-}
 .sportpage-disc-num {
   position: absolute; inset: 0; display: grid; place-items: center;
   font: 800 clamp(120px, 16vw, 200px)/1 var(--font-display);
