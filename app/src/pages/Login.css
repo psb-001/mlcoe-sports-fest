@@ -123,6 +123,26 @@
   border: 2.5px solid var(--ink); border-radius: 24px;
   box-shadow: 8px 8px 0 var(--ink);
 }
+/* Student | Admin segmented toggle (one login page, two doors) */
+.login-role-toggle {
+  display: flex; gap: 4px; padding: 4px; margin-bottom: 22px;
+  background: var(--soft); border: 2px solid var(--ink); border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.login-role-btn {
+  flex: 1; min-height: 46px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 14px; border: 2px solid transparent; border-radius: 999px;
+  background: transparent; color: var(--muted);
+  font: 800 13px var(--font-display); letter-spacing: .06em; text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease;
+}
+.login-role-btn:hover { color: var(--ink); }
+.login-role-btn[aria-pressed="true"] {
+  background: var(--canary); color: var(--ink); border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
 .login-page .login-eyebrow {
   height: auto; padding: 8px 16px; margin: 0;
   background: var(--canary); color: var(--ink);
@@ -140,6 +160,7 @@
   text-transform: none; color: var(--flame);
 }
 .login-sub { margin: 12px 0 0; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+.login-error { margin: 0; color: var(--danger); font-weight: 700; font-size: 14.5px; line-height: 1.5; }
 .login-form { display: grid; gap: 14px; margin-top: 20px; }
 .login-page .field > span.lbl { text-transform: uppercase; }
 .login-page .field .input {
@@ -202,7 +223,7 @@
 @keyframes loginBurstSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .login-page .field .input, .login-pwd-toggle, .login-back,
-  .login-page .btn-p.login-submit { transition: none; }
+  .login-page .btn-p.login-submit, .login-role-btn { transition: none; }
 }
 
 /* ---------- responsive ---------- */

@@ -10,11 +10,11 @@
 .nav-dock a { padding: 9px 18px; border-radius: 999px; font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .nav-dock a:hover { background: var(--soft); }
 .nav-dock a.nav-dock-login { background: var(--blk); color: #fff; font-weight: 700; }
-.pill { display: inline-flex; justify-content: center; align-items: center; gap: 22px; min-height: 49px; padding: 0 23px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; transition: transform .2s, background-color .2s; }
-.pill:hover { transform: translateY(-2px); }
+.landing .pill { display: inline-flex; justify-content: center; align-items: center; gap: 22px; min-height: 49px; padding: 0 23px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; transition: transform .2s, background-color .2s; }
+.landing .pill:hover { transform: translateY(-2px); }
 .landing .pill-dark { background: var(--ink); color: var(--white); }
 .landing .pill-white { background: var(--white); color: var(--ink); }
-.pill-ghost { border: 1px solid currentColor; }
+.landing .pill-ghost { border: 1px solid currentColor; }
 .hero-content { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; text-align: center; width: 100%; max-width: 980px; margin: 0 auto; padding: 12px 20px 64px; }
 .hero-eyebrow { display: inline-block; border: 1px solid rgb(255 255 255 / .65); border-radius: 999px; padding: 8px 14px; color: var(--white); font-size: 11px; font-weight: 800; letter-spacing: .13em; }
 .hero-college-logo { height: 170px; width: auto; display: block; filter: drop-shadow(0 10px 20px rgb(16 24 40 / .25)); }
@@ -51,7 +51,7 @@
 .cta-band,.landing-footer { background: var(--ink); color: var(--paper); }.cta-inner { display: flex; justify-content: space-between; align-items: end; gap: 30px; padding-top: 80px; padding-bottom: 80px; }.cta-inner .section-heading { display: block; margin: 0; }.cta-inner .section-kicker { color: var(--canary); }.landing-footer { padding: 24px 6%; display: flex; justify-content: space-between; gap: 20px; border-top: 1px solid rgb(255 255 255 / .2); font-size: 12px; }
 @media (max-width: 800px) { .landing-nav { padding: 20px 5%; }.nav-links { display: none; }.hero-content { margin-top: 0; }.hero-sticker { width: 135px; }.sticker-left-top { left: 2%; }.sticker-left-bottom { left: 5%; }.sticker-right { right: 2%; }.hero-badge { display: none; }.sports-grid { grid-template-columns: repeat(2,1fr); }.schedule-layout { gap: 35px; } }
 @media (max-width: 600px) { .landing-hero { min-height: 100svh; padding-bottom: 18px; }.landing-brand b { display: none; }.landing-brand .brand-logo { height: 48px; }.nav-login { min-height: 42px; padding: 0 16px; }.hero-content { margin-top: 0; padding: 12px 20px; }.hero-title { font-size: 44px; margin: 20px 0; }.hero-logo-img { width: min(72vw, 400px); }.hero-sub { font-size: 15px; }.hero-meta { gap: 6px; margin-top: 18px; }.hero-meta span { font-size: 10px; }.sticker-set { display: contents; }.hero-sport-img { width: clamp(64px, 18vw, 96px); }.pos-1 { left: 2%; top: 15%; transform: rotate(-5deg); }.pos-2 { right: 2%; top: 15%; transform: rotate(4deg); }.pos-3 { left: 1%; top: 67%; transform: rotate(3deg); }.pos-4 { right: 1%; top: 67%; transform: rotate(-3deg); }.pos-5 { left: 4%; bottom: 10%; width: clamp(72px, 20vw, 110px); transform: rotate(-2deg); }.pos-6 { right: 4%; bottom: 10%; width: clamp(72px, 20vw, 110px); transform: rotate(2deg); }.pos-7 { left: 21%; top: 10%; width: clamp(56px, 15vw, 80px); transform: rotate(2deg); }.pos-8 { right: 21%; top: 10%; width: clamp(56px, 15vw, 80px); transform: rotate(-2deg); }.hero-college-logo { height: 96px; }.sticker-caption { padding: 5px 2px 1px; }.sticker-caption strong { font-size: 12px; }.sticker-caption span { font-size: 9px; }.hero-star { font-size: 20px; }.star-one { left: 7%; top: 20%; }.star-two { right: 5%; top: 28%; }.star-three { display: none; }.scroll-cue { position: relative; left: auto; bottom: auto; transform: none; align-self: center; margin-top: 24px; }.motion-toggle { right: 4%; bottom: 24px; min-width: 44px; min-height: 44px; }.motion-toggle span { display: none; }.sports-section,.how-section { padding-top: 75px; padding-bottom: 75px; }.section-heading { display: block; }.section-heading > p:last-child { margin-top: 20px; }.sports-grid { gap: 10px; }.sport-info { padding: 14px; }.sport-info h3 { font-size: 18px; }.sport-info div span { font-size: 10px; }.schedule-section { padding: 75px 0; }.schedule-layout { grid-template-columns: 1fr; gap: 0; }.schedule-row { grid-template-columns: 60px 1fr auto; gap: 10px; }.schedule-row strong { font-size: 16px; }.steps-grid { grid-template-columns: 1fr; }.step > span { margin-bottom: 20px; }.cta-inner { display: block; padding-top: 65px; padding-bottom: 65px; }.cta-inner .pill { margin-top: 30px; }.landing-footer { flex-direction: column; gap: 8px; } }
-@media (prefers-reduced-motion: reduce) { .marquee-track,.hero-star { animation: none; }.pill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .marquee-track,.hero-star { animation: none; }.landing .pill { transition: none; } }
 
 /* ================= SPORTS / BATTLEGROUND =================
    Same sticker language as the hero: die-cut athletes on tinted
@@ -239,11 +239,11 @@
   font-weight: 700; font-size: 18px; line-height: 1.2; color: var(--accent-text);
 }
 .sport-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
-.chip {
+.landing .chip, .sportpage .chip {
   font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
   padding: 6px 11px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--white);
 }
-.chip--format { background: var(--ink); color: var(--bone); }
+.landing .chip--format, .sportpage .chip--format { background: var(--ink); color: var(--bone); }
 .sports-footline {
   margin: clamp(36px, 4.5vw, 48px) 0 0; text-align: center; color: var(--ink);
   border-top: 2px dashed rgb(28 28 30 / .28); padding-top: 26px;
@@ -399,7 +399,7 @@ button.sports-temp-btn { cursor: pointer; }
   .sport-info h3 { font-size: 17px; }
   .sport-tagline { font-size: 15px; }
   .sport-chips { margin: 10px 0 12px; gap: 6px; }
-  .chip { font-size: 9.5px; padding: 5px 8px; }
+  .landing .chip, .sportpage .chip { font-size: 9.5px; padding: 5px 8px; }
 }
 @media (max-width: 400px) {
   .sports-grid { grid-template-columns: 1fr; max-width: 330px; margin-inline: auto; }

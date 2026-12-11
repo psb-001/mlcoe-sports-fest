@@ -11,6 +11,7 @@ import {
   type Team,
 } from "../data/mock";
 import { Avatar, BtnO, BtnP, LockedField, MobileTabBar, ProgressBar, SideNav, TeamCard } from "../components/ui";
+import "./Dashboard.css";
 
 /* ---------------- shell ---------------- */
 
@@ -36,19 +37,16 @@ export function AppShell() {
     <div className="shell">
       <SideNav active={key} />
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-        <header
-          className="appbar-m"
-          style={{ background: "var(--blk)", height: 60, padding: "0 16px", alignItems: "center", justifyContent: "space-between" }}
-        >
+        <header className="appbar-m">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {key !== "feed" ? (
-              <Link to="/app" aria-label="Back to feed" style={{ color: "var(--canary)", display: "inline-flex", fontSize: 20, fontWeight: 800 }}>
+              <Link to="/app" aria-label="Back to feed" className="appbar-back">
                 ←
               </Link>
             ) : (
-              <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+              <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 44, width: "auto", display: "block", flex: "none", background: "var(--paper)", borderRadius: 8, padding: "3px 6px" }} />
             )}
-            <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "#fff" }}>{title}</span>
+            <span className="appbar-title">{title}</span>
           </div>
           <Avatar ini={CURRENT_USER.initials} s={34} />
         </header>
@@ -85,10 +83,10 @@ export function FeedPage() {
       <div className="pagehead">
         <div>
           <div className="eyebrow-txt">Student Dashboard</div>
-          <h1>Teams forming in {CURRENT_USER.branch}</h1>
+          <h1>Teams forming in <em>{CURRENT_USER.branch}</em></h1>
           <p className="sub">{TEAMS.length} teams · your branch · tap “I want to join” and the captain sees your phone</p>
         </div>
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="pagehead-actions" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <input
             className="search-pill"
             placeholder="Search teams…"
@@ -178,7 +176,7 @@ export function CreateTeamPage() {
       <div className="pagehead" style={{ alignItems: "flex-start" }}>
         <div>
           <div className="eyebrow-txt">Create Team</div>
-          <h1>Start a new team</h1>
+          <h1>Start a <em>new team</em></h1>
           <p className="sub">You'll be captain. Players join by request — you approve from your inbox.</p>
         </div>
       </div>
@@ -259,7 +257,7 @@ export function CreateTeamPage() {
             </div>
           </form>
 
-          <div style={{ width: 360, maxWidth: "100%", display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="create-preview-col" style={{ width: 360, maxWidth: "100%", display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="eyebrow-txt">Feed preview — how it appears</div>
             <TeamCard team={preview} />
             <p style={{ margin: 0, color: "var(--muted)", fontSize: 14, lineHeight: 1.5 }}>
@@ -322,7 +320,7 @@ export function TeamDetailPage() {
             {fmt.label.replace(`${fmt.sport} · `, "")} · {team.branch} branch
           </span>
         </div>
-        <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 38, letterSpacing: -1, margin: 0, color: "var(--ink)" }}>
+        <h1 className="team-detail-title">
           {team.name}
         </h1>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -495,27 +493,13 @@ function PwdField({ label, ph }: { label: string; ph: string }) {
     <label className="field">
       <span className="lbl">{label}</span>
       <span style={{ position: "relative", display: "block" }}>
-        <input className="input" type={show ? "text" : "password"} placeholder={ph} style={{ paddingRight: 76 }} />
+        <input className="input pwd-mini-input" type={show ? "text" : "password"} placeholder={ph} />
         <button
           type="button"
+          className="pwd-toggle-mini"
           onClick={() => setShow((v) => !v)}
           aria-label={show ? "Hide password" : "Show password"}
-          style={{
-            position: "absolute",
-            right: 6,
-            top: "50%",
-            transform: "translateY(-50%)",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            background: "none",
-            border: 0,
-            color: "#b3540a",
-            fontWeight: 700,
-            fontSize: 13,
-            cursor: "pointer",
-            fontFamily: "var(--font-body)",
-          }}
+          aria-pressed={show}
         >
           {show ? <EyeOff size={16} /> : <Eye size={16} />} {show ? "Hide" : "Show"}
         </button>
@@ -536,7 +520,7 @@ export function ProfilePage() {
       <div className="pagehead">
         <div>
           <div className="eyebrow-txt">My Account</div>
-          <h1>Profile</h1>
+          <h1><em>Profile</em></h1>
         </div>
         <BtnO to="/login">Log out</BtnO>
       </div>
@@ -624,31 +608,21 @@ export function ProfilePage() {
             {myTeams.map((t) => {
               const fmt = fmtOf(t);
               const mine = t.captainId === CURRENT_USER.id;
+              const pendingCount = JOIN_REQUESTS.filter((r) => r.teamId === t.id && r.status === "pending").length;
               return (
                 <Link
                   key={t.id}
                   to={`/app/team/${t.id}`}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: 12,
-                    background: "var(--bone)",
-                    border: "1.5px solid var(--hair)",
-                    borderRadius: 14,
-                    textDecoration: "none",
-                    color: "var(--ink)",
-                  }}
+                  className="myteam-row"
                 >
-                  <span style={{ width: 40, height: 40, borderRadius: 10, background: `var(${fmt.tintVar})`, flex: "none" }} />
+                  <span style={{ width: 44, height: 44, borderRadius: 12, background: `var(${fmt.tintVar})`, border: "1.5px solid var(--hair-strong)", flex: "none" }} />
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontWeight: 800, fontSize: 15 }}>{t.name}</span>
-                    <span style={{ display: "block", fontSize: 13, color: "var(--muted)" }}>
+                    <span className="myteam-name">{t.name}</span>
+                    <span className="myteam-meta">
                       {fmt.sport} · {mine ? "★ Captain" : "Member"} · {t.memberIds.length} / {fmt.squadSize}
-                      {mine ? ` · ${JOIN_REQUESTS.filter((r) => r.teamId === t.id && r.status === "pending").length} requests` : ""}
                     </span>
                   </span>
-                  <span style={{ fontWeight: 800, color: "#b3540a", fontSize: 14 }}>{mine ? "Manage →" : "View →"}</span>
+                  <span className="myteam-go">{mine ? `Manage · ${pendingCount} req →` : "View →"}</span>
                   <ChevronRight size={16} color="var(--muted)" />
                 </Link>
               );

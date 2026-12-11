@@ -1,0 +1,273 @@
+/* Dashboard redesign v2 ("Clean Matchday") — light, calm, professional
+   app shell scoped to .shell (student area + admin portal, whose root is
+   also .shell; login is untouched — it has its own stylesheet).
+   Fixes: card footers pinned to row bottoms, no tilts anywhere, single-line
+   nav labels, aligned pagehead controls, ellipsis team names. */
+
+.shell {
+  background: #f8f6f1;
+}
+
+/* ---------- sidebar (light) ---------- */
+.shell .sidenav {
+  background: #ffffff;
+  border-right: 1px solid var(--hair);
+  color: var(--ink);
+  padding: 22px 16px;
+}
+.shell .sidenav .brand-row img {
+  height: 46px; width: auto;
+  background: transparent; border: 0; box-shadow: none; padding: 0; rotate: none;
+}
+.shell .sidenav .brand-name { font-size: 18px; color: var(--ink); }
+.shell .sidenav .brand-name em {
+  font-family: var(--font-accent); font-style: italic; font-weight: 700;
+  text-transform: none; color: var(--flame);
+}
+.shell .navitem {
+  border-radius: 12px; min-height: 44px; padding: 0 12px;
+  color: #57505f; font-weight: 600;
+  transition: background-color .16s ease, color .16s ease;
+}
+.shell .navitem:hover { background: var(--soft); color: var(--ink); translate: none; }
+.shell .navitem.active { background: var(--ink); color: #fff; font-weight: 700; }
+.shell .navitem.active .nav-badge { background: var(--canary); color: var(--ink); border: 0; box-shadow: none; }
+.shell .nav-ic { display: inline-flex; flex: none; }
+.shell .nav-badge { border: 0; box-shadow: none; }
+.shell .nav-admin-locked { border: 1.5px dashed var(--hair-strong); background: transparent; color: var(--muted); font-size: 14px; }
+.shell .nav-admin-locked small { white-space: nowrap; flex: none; font-size: 10px; letter-spacing: .02em; }
+.shell .usercard {
+  background: var(--soft); border: 1px solid var(--hair); border-radius: 16px; padding: 14px;
+}
+.shell .usercard .avatar { border: 1.5px solid var(--hair-strong); box-shadow: none; background: var(--canary); }
+.shell .usercard .uname { color: var(--ink); }
+.shell .usercard .usub, .shell .usercard .uphone { color: var(--muted); opacity: 1; }
+.shell .usercard .uphone { padding-left: 48px; }
+.shell .usercard .logout {
+  align-self: flex-start; margin-top: 8px; margin-left: 48px; padding: 7px 14px;
+  border-radius: 999px; border: 1.5px solid var(--hair-strong); color: var(--ink);
+  background: #fff;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.shell .usercard .logout:hover { background: var(--ink); color: #fff; border-color: var(--ink); translate: none; }
+
+/* ---------- mobile app bar ---------- */
+.shell .appbar-m {
+  display: none;
+  background: rgb(255 255 255 / .94); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--hair);
+  height: 60px; padding: 0 16px; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 30;
+}
+.shell .appbar-title { font-family: var(--font-display); font-weight: 800; font-size: 17px; color: var(--ink); }
+.shell .appbar-back { color: var(--ink); display: inline-flex; font-size: 20px; font-weight: 800; text-decoration: none; }
+.shell .appbar-m .avatar { border: 1.5px solid var(--hair-strong); box-shadow: none; }
+
+/* ---------- main column & headers ---------- */
+.shell .maincol { width: 100%; max-width: 1180px; margin-inline: auto; padding: clamp(24px, 4vw, 40px); gap: 22px; }
+.shell .eyebrow-txt {
+  display: inline-block; color: #b3540a;
+  font-size: 12px; font-weight: 800; letter-spacing: .16em;
+}
+.shell .pagehead h1 { font-size: clamp(28px, 3.2vw, 38px); letter-spacing: -.02em; }
+.shell .pagehead h1 em, .shell .team-detail-title em {
+  font-family: var(--font-accent); font-style: italic; font-weight: 700;
+  text-transform: none; letter-spacing: 0; color: var(--flame);
+}
+.shell .pagehead-actions { flex: 1 1 300px; min-width: 0; }
+.shell .pagehead-actions .search-pill { flex: 1 1 220px; min-width: 0; width: auto; }
+.shell .team-detail-title {
+  font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -.02em; line-height: 1.08;
+  margin: 0; color: var(--ink);
+}
+
+/* ---------- buttons, chips, pills ---------- */
+.shell .btn-p {
+  background: var(--ink); color: #fff; border: 0; box-shadow: none;
+  font-weight: 700;
+  transition: background-color .16s ease, translate .16s ease;
+}
+.shell .btn-p:hover { background: #2c2c34; translate: 0 -1px; }
+.shell .btn-p:active { translate: 0 0; }
+.shell .btn-o {
+  background: #fff; color: var(--ink);
+  border: 1.5px solid var(--hair-strong); box-shadow: none;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.shell .btn-o:hover { background: #fff; border-color: var(--ink); translate: none; }
+.shell .btn-o:active { translate: none; }
+
+.shell .chip {
+  background: #fff; border: 1.5px solid var(--hair-strong); box-shadow: none;
+  font-weight: 600; color: #57505f;
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease;
+}
+.shell .chip:hover { border-color: var(--ink); color: var(--ink); translate: none; box-shadow: none; }
+.shell .chip.active { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; transform: none; box-shadow: none; }
+.shell .pill { border: 1.5px solid var(--hair); box-shadow: none; }
+.shell .pill-sport { border-color: rgb(28 28 30 / .12); }
+.shell .pill-full { border: 1.5px dashed var(--hair-strong); }
+.shell .avatar { border: 1.5px solid var(--hair-strong); box-shadow: none; }
+
+/* ---------- search & inputs ---------- */
+.shell .search-pill {
+  background: #fff; border: 1.5px solid var(--hair-strong);
+  box-shadow: 0 1px 2px rgb(16 24 40 / .05);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.shell .search-pill:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgb(28 28 30 / .08); translate: none; }
+.shell .field .input, .shell .field .select {
+  border: 1.5px solid var(--hair-strong); border-radius: 12px; height: 52px;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.shell .field .input:focus, .shell .field .select:focus {
+  outline: none; border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgb(28 28 30 / .08); translate: none;
+}
+.shell .locked-box { border: 1.5px dashed var(--hair-strong); background: var(--soft); border-radius: 12px; color: var(--muted); height: 52px; }
+.shell .pwd-toggle-mini {
+  position: absolute; right: 8px; top: 50%; translate: 0 -50%;
+  display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 13px;
+  background: var(--soft); color: var(--ink);
+  border: 1.5px solid var(--hair-strong); border-radius: 999px;
+  font: 700 12.5px var(--font-body); cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease;
+}
+.shell .pwd-toggle-mini:hover { background: #fff; border-color: var(--ink); translate: 0 -50%; box-shadow: none; }
+.shell .pwd-mini-input { padding-right: 104px !important; }
+
+/* ---------- cards ---------- */
+.shell .card {
+  background: #fff;
+  border: 1px solid var(--hair); border-radius: 16px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / .05), 0 10px 28px rgb(16 24 40 / .05);
+}
+.shell .infostrip {
+  border: 1.5px dashed var(--hair-strong); border-radius: 14px;
+  background: #fff; box-shadow: none;
+}
+.shell .banner-volt {
+  border: 1.5px solid #e8c96a; border-radius: 12px; box-shadow: none;
+  transform: none; background: var(--warn-bg); color: var(--warn-text);
+}
+.shell .squad-info { border: 1.5px dashed var(--hair-strong); background: var(--surface-yellow); border-radius: 12px; }
+
+/* ---------- team grid & cards (footers pinned via margin-top:auto) ---------- */
+.shell .team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+.shell .team-card {
+  width: auto; height: 100%;
+  background: #fff;
+  border: 1px solid var(--hair); border-radius: 16px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / .05), 0 10px 28px rgb(16 24 40 / .05);
+  padding: 20px;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.shell .team-card:hover {
+  transform: translateY(-3px); rotate: none;
+  border-color: var(--hair-strong);
+  box-shadow: 0 2px 4px rgb(16 24 40 / .06), 0 16px 36px rgb(16 24 40 / .1);
+}
+.shell .team-card h3 { font-size: 20px; letter-spacing: -.01em; }
+.shell .team-card h3 a { text-decoration: none; }
+.shell .team-card h3 a:hover { color: var(--flame); }
+.shell .team-card .cardfoot { margin-top: auto; padding-top: 14px; align-items: center; }
+.shell .progress { height: 8px; border: 0; background: var(--soft); border-radius: 999px; }
+.shell .progress > div { background: var(--succ); border-radius: 999px; }
+.shell .join-btn {
+  background: var(--ink); color: #fff; border: 0; box-shadow: none;
+  font-weight: 700; height: 44px;
+  transition: background-color .16s ease, translate .16s ease;
+}
+.shell .join-btn:hover { background: #2c2c34; translate: 0 -1px; }
+.shell .join-btn:active { translate: 0 0; }
+.shell .sent-btn { border: 1.5px solid var(--hair-strong); background: var(--soft); height: 44px; }
+.shell .full-btn { border: 1.5px dashed var(--hair-strong); height: 44px; }
+
+/* ---------- members & requests ---------- */
+.shell .member-row { padding: 9px 10px; border-radius: 12px; transition: background-color .16s ease; }
+.shell .member-row:hover { background: var(--soft); }
+.shell .member-row .ph {
+  background: var(--soft); border: 1px solid var(--hair); border-radius: 999px;
+  padding: 3px 11px; font-weight: 600; box-shadow: none; font-size: 13px;
+}
+.shell .req-card {
+  background: #fff;
+  border: 1px solid var(--hair); border-radius: 14px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / .05);
+  transform: none; padding: 16px;
+}
+.shell .approve-btn {
+  background: var(--succ); color: #fff; border: 0; box-shadow: none; font-weight: 700;
+  transition: background-color .16s ease, translate .16s ease;
+}
+.shell .approve-btn:hover:not(:disabled) { background: #00663a; translate: 0 -1px; box-shadow: none; }
+.shell .approve-btn:active:not(:disabled) { translate: 0 0; }
+.shell .reject-btn {
+  background: #fff; color: var(--ink);
+  border: 1.5px solid var(--hair-strong); box-shadow: none; font-weight: 700;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.shell .reject-btn:hover { background: #fdf0f0; border-color: var(--danger); color: var(--danger); translate: none; box-shadow: none; }
+.shell .reject-btn:active { translate: none; }
+
+/* ---------- my-teams rows (profile) ---------- */
+.shell .myteam-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px; background: #fff;
+  border: 1px solid var(--hair); border-radius: 14px;
+  box-shadow: none; text-decoration: none; color: var(--ink);
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.shell .myteam-row:hover { border-color: var(--hair-strong); background: #fff; translate: none; box-shadow: 0 6px 18px rgb(16 24 40 / .07); }
+.shell .myteam-name {
+  display: block; font-weight: 800; font-size: 15px; font-family: var(--font-display);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.shell .myteam-meta { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell .create-preview-col { margin-top: 27px; }
+.shell .myteam-go { font-weight: 700; color: var(--flame); font-size: 13.5px; white-space: nowrap; flex: none; }
+
+/* ---------- entrance motion (subtle) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .shell .maincol > * { animation: dashRise .45s cubic-bezier(.22, 1, .36, 1) both; }
+  .shell .maincol > *:nth-child(2) { animation-delay: .05s; }
+  .shell .maincol > *:nth-child(3) { animation-delay: .1s; }
+  .shell .maincol > *:nth-child(4) { animation-delay: .15s; }
+  .shell .team-card { animation: dashRise .4s cubic-bezier(.22, 1, .36, 1) both; }
+  .shell .team-card:nth-child(2) { animation-delay: .05s; }
+  .shell .team-card:nth-child(3) { animation-delay: .1s; }
+  .shell .team-card:nth-child(4) { animation-delay: .15s; }
+  .shell .team-card:nth-child(5) { animation-delay: .2s; }
+  .shell .team-card:nth-child(6) { animation-delay: .25s; }
+}
+@keyframes dashRise { from { opacity: 0; translate: 0 10px; } }
+
+/* ---------- responsive ---------- */
+@media (max-width: 980px) {
+  .shell .appbar-m { display: flex; }
+  .shell .team-grid { grid-template-columns: 1fr; }
+  .shell .pagehead-actions { flex: 1 1 100%; }
+  .shell .pagehead-actions .btn-p { flex: 1 1 100%; }
+  .shell .tabbar {
+    background: rgb(255 255 255 / .94); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--hair);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+  .shell .tabbar a { color: var(--muted); opacity: 1; border-radius: 12px; min-height: 50px; }
+  .shell .tabbar a:hover { color: var(--ink); }
+  .shell .tabbar a.active { background: var(--ink); color: #fff; opacity: 1; }
+  .shell .tabbar a.active .tab-badge { background: var(--canary); color: var(--ink); border: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell .btn-p, .shell .btn-o, .shell .chip, .shell .join-btn,
+  .shell .search-pill, .shell .field .input, .shell .field .select,
+  .shell .team-card, .shell .approve-btn, .shell .reject-btn,
+  .shell .myteam-row, .shell .member-row, .shell .navitem,
+  .shell .pwd-toggle-mini { transition: none; }
+}

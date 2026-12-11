@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { Check, Clock, Home, Lock, LogOut, Plus, User, X } from "lucide-react";
+import { Check, Clock, Home, Lock, LogOut, Plus, ShieldCheck, Trophy, User, Users, X } from "lucide-react";
 import { CURRENT_USER, fmtOf, byId, type Team } from "../data/mock";
 
 export function Avatar({ ini, bg, s = 38 }: { ini: string; bg?: string; s?: number }) {
@@ -185,13 +185,15 @@ export function LockedField({ label, value }: { label: string; value: string }) 
 
 export function SideNav({ active }: { active: string }) {
   const navigate = useNavigate();
-  const item = (key: string, label: string, badge?: string) => (
+  const item = (key: string, label: string, icon: ReactNode, badge?: string) => (
     <NavLink
       key={key}
       to={key === "feed" ? "/app" : key === "my" ? "/app/team/t1" : key === "create" ? "/app/create" : "/app/profile"}
-      className={active === key ? "navitem active" : "navitem"}
+      end={key === "feed"}
+      className={() => (active === key ? "navitem active" : "navitem")}
     >
-      <span>{label}</span>
+      <span className="nav-ic" aria-hidden="true">{icon}</span>
+      <span style={{ flex: 1 }}>{label}</span>
       {badge ? <span className="nav-badge">{badge}</span> : null}
     </NavLink>
   );
@@ -200,17 +202,18 @@ export function SideNav({ active }: { active: string }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
         <div className="brand-row">
           <img src="/mes-logo.png" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
-          <span className="brand-name">MLCOE Sports</span>
+          <span className="brand-name">MLCOE <em>Sports</em></span>
         </div>
         <nav className="navlist" aria-label="Student">
-          {item("feed", "Teams in my branch")}
-          {item("my", "My Teams", "2")}
-          {item("create", "Create a Team")}
-          {item("profile", "Profile")}
-          <span className="navitem nav-admin-locked" aria-disabled="true">
-            <span>Admin Portal</span>
+          {item("feed", "Teams in my branch", <Users size={17} />)}
+          {item("my", "My Teams", <Trophy size={17} />, "2")}
+          {item("create", "Create a Team", <Plus size={17} />)}
+          {item("profile", "Profile", <User size={17} />)}
+          <Link className="navitem nav-admin-locked" to="/login?role=admin">
+            <span className="nav-ic" aria-hidden="true"><ShieldCheck size={17} /></span>
+            <span style={{ flex: 1 }}>Admin Portal</span>
             <small>organisers only</small>
-          </span>
+          </Link>
         </nav>
       </div>
       <div className="usercard">
@@ -266,7 +269,7 @@ export function MobileTabBar({ active }: { active: string }) {
   return (
     <nav className="tabbar" aria-label="Student mobile">
       {tabs.map((t) => (
-        <NavLink key={t.key} to={t.to} className={active === t.key ? "active" : undefined}>
+        <NavLink key={t.key} to={t.to} end={t.key === "feed"} className={() => (active === t.key ? "active" : undefined)}>
           {t.icon}
           <span>{t.label}</span>
           {t.badge ? <span className="tab-badge">{t.badge}</span> : null}

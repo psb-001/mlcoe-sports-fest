@@ -1,16 +1,27 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, GraduationCap, ShieldCheck } from "lucide-react";
 import gsap from "gsap";
 import ShaderSkyCanvas from "../sky/ShaderSkyCanvas";
 import "./Login.css";
 
 export default function Login() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const root = useRef<HTMLDivElement>(null);
   const [showPwd, setShowPwd] = useState(false);
   const [remember, setRemember] = useState(true);
+
+  /* One login page, two doors: students (participate) and admins (organisers).
+     Role lives in the URL (?role=admin) so deep links from the landing
+     footer / student sidebar land on the right door — and survive refresh. */
+  const role: "student" | "admin" = searchParams.get("role") === "admin" ? "admin" : "student";
+  const pickRole = (next: "student" | "admin") => {
+    const params = new URLSearchParams(searchParams);
+    if (next === "admin") params.set("role", "admin");
+    else params.delete("role");
+    setSearchParams(params, { replace: true });
+  };
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -32,7 +43,15 @@ export default function Login() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    // Frontend-only prototype: no backend/auth wiring yet (Phase 2 = Supabase).
+    // TEMPORARY (prototype): any email/password opens the selected portal.
+    // TODO(Phase 2 / Supabase): verify credentials server-side and enforce
+    // roles from the profile claim — students via the Student tab, admins
+    // (role = "admin") via the Admin tab only.
+    if (role === "admin") {
+      sessionStorage.setItem("mlcoe-admin-auth", "1");
+      navigate("/admin");
+      return;
+    }
     // Honour a landing deep-link intent (?next=/app?sport=Cricket) so a sport
     // card click lands on that sport's filtered feed; internal /app paths only.
     const next = searchParams.get("next");
@@ -48,9 +67,11 @@ export default function Login() {
           <span className="login-sky-brand">MLCOE <em>Sports Fest</em></span>
         </div>
         <div className="login-sky-mid">
-          <p className="login-sky-pill"><span aria-hidden="true">&#10022;</span> MLCOE Sports Fest</p>
+          <p className="login-sky-pill"><span aria-hidden="true">&#10022;</span> {role === "admin" ? "Organisers only" : "MLCOE Sports Fest"}</p>
           <h1>Your team<br /><em>is waiting.</em></h1>
-          <p className="login-sky-copy">Teams are formed branch-wise. Log in, find your people, tap &ldquo;I want to join&rdquo; &mdash; the captain takes it from there.</p>
+          <p className="login-sky-copy">{role === "admin"
+            ? "Admins manage registered teams, fixtures and seeding from here. Students — use the Student tab."
+            : "Teams are formed branch-wise. Log in, find your people, tap “I want to join” — the captain takes it from there."}</p>
         </div>
         <figure className="login-team-art" aria-hidden="true">
           <img src="/sports/team-lineup.png" alt="" />
@@ -62,18 +83,28 @@ export default function Login() {
         <div className="login-stack">
         <Link className="login-back" to="/">Back to fest <span aria-hidden="true">&uarr;</span></Link>
         <div className="login-card">
-          <p className="login-eyebrow"><span aria-hidden="true">&#10022;</span> Student login</p>
-          <h2>Welcome back, <em>champion.</em></h2>
-          <p className="login-sub">Pre-registered students only &mdash; there is no sign-up. Use your college email and the temp password from your invite slip.</p>
+          <div className="login-role-toggle" role="group" aria-label="Login type">
+            <button type="button" aria-pressed={role === "student"} className="login-role-btn" onClick={() => pickRole("student")}>
+              <GraduationCap size={16} aria-hidden="true" /> Student
+            </button>
+            <button type="button" aria-pressed={role === "admin"} className="login-role-btn" onClick={() => pickRole("admin")}>
+              <ShieldCheck size={16} aria-hidden="true" /> Admin
+            </button>
+          </div>
+          <p className="login-eyebrow"><span aria-hidden="true">&#10022;</span> {role === "admin" ? "Admin login" : "Student login"}</p>
+          <h2>{role === "admin" ? <>Organisers&rsquo; <em>desk.</em></> : <>Welcome back, <em>champion.</em></>}</h2>
+          <p className="login-sub">{role === "admin"
+            ? "Admins only — manage registered teams, fixtures and student seeding. Student accounts sign in from the Student tab."
+            : "Pre-registered students only — there is no sign-up. Use your college email and the temp password from your invite slip."}</p>
           <form className="login-form" onSubmit={onSubmit}>
             <label className="field">
-              <span className="lbl">College email</span>
-              <input className="input" type="email" required placeholder="you@college.edu" autoComplete="username" />
+              <span className="lbl">{role === "admin" ? "Admin email" : "College email"}</span>
+              <input className="input" type="email" name="email" required placeholder={role === "admin" ? "organiser@college.edu" : "you@college.edu"} autoComplete="username" />
             </label>
             <label className="field">
               <span className="lbl">Password</span>
               <span className="login-pwd-wrap">
-                <input className="input login-pwd-input" type={showPwd ? "text" : "password"} required placeholder="••••••••••" autoComplete="current-password" />
+                <input className="input login-pwd-input" type={showPwd ? "text" : "password"} name="password" required placeholder="••••••••••" autoComplete="current-password" />
                 <button
                   type="button"
                   className="login-pwd-toggle"
@@ -97,7 +128,7 @@ export default function Login() {
                 Keep me signed in
               </label>
               <span className="login-forgot">
-                Forgot? <span className="link-accent">Ask the organisers desk</span>
+                Forgot? <span className="link-accent">{role === "admin" ? "Ask a core organiser" : "Ask the organisers desk"}</span>
               </span>
             </div>
             <button className="btn-p login-submit" type="submit">
@@ -105,11 +136,18 @@ export default function Login() {
             </button>
           </form>
           <div className="login-firsttime">
-            <strong>First time?</strong>
-            <p>Your temp password is on your invite slip. Right after login you&rsquo;ll set your own password and add your phone number so captains can reach you.</p>
+            {role === "admin" ? (<>
+              <strong>Organiser access</strong>
+              <p>Admin accounts are seeded by the fest core team &mdash; there is no sign-up at either door. Students: switch to the Student tab to join or create a team.</p>
+            </>) : (<>
+              <strong>First time?</strong>
+              <p>Your temp password is on your invite slip. Right after login you&rsquo;ll set your own password and add your phone number so captains can reach you.</p>
+            </>)}
           </div>
         </div>
-        <p className="login-note">No account? Accounts are created only by fest organisers.</p>
+        <p className="login-note">{role === "admin"
+          ? "Students: use the Student tab — this door opens the admin portal only."
+          : "No account? Accounts are created only by fest organisers."}</p>
         </div>
       </section>
     </div>

@@ -195,6 +195,6 @@ export default function LandingPage() {
             </div>
           </div>); })()}
       </dialog></main>
-    <footer className="landing-footer"><span>MLCOE Sports Fest</span><span>Sky shader adapted from 23rd.dev — check licence.</span><a href="#top">Back to top ↑</a></footer>
+    <footer className="landing-footer"><span>MLCOE Sports Fest</span><span>Sky shader adapted from 23rd.dev — check licence.</span><span style={{ display: "inline-flex", gap: 18, flexWrap: "wrap" }}><Link to="/login?role=admin">Organiser login</Link><a href="#top">Back to top ↑</a></span></footer>
   </div>;
 }

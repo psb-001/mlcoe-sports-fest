@@ -1,0 +1,70 @@
+/* Admin portal additions (teams table + fixtures manager).
+   Scoped to .admin-page; base tables/stats come from app.css, shell
+   chrome from app.css + Dashboard.css (admin root is also .shell). */
+
+.admin-section-head { margin-bottom: 16px; }
+.admin-page h2 {
+  font-family: var(--font-display); font-weight: 800;
+  font-size: 26px; letter-spacing: -.02em; line-height: 1.1;
+  margin: 8px 0 6px; color: var(--ink);
+}
+.admin-section-sub { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 44rem; }
+.admin-filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 18px 20px 0; }
+.admin-filters .search-pill { flex: 1 1 220px; min-width: 0; width: auto; }
+.admin-filters select.search-pill { flex: 0 1 200px; width: auto; }
+.admin-page .table-card { padding: 0; }
+.admin-page .admin-section-head { padding: 22px 22px 0; }
+.admin-squad-bar { width: 110px; }
+
+.admin-chip-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.admin-fx-form-card { margin-bottom: 20px; }
+.admin-fx-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.admin-fx-grid .field { min-width: 0; }
+.admin-fx-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.admin-fx-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; margin-bottom: 6px; }
+.admin-fx-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.admin-fx-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.shell.admin-page .admin-fx-status--scheduled { background: var(--warn-bg); color: var(--warn-text); }
+.shell.admin-page .admin-fx-status--live { background: var(--flame); color: #fff; }
+.shell.admin-page .admin-fx-status--completed { background: #dff3e7; color: var(--succ); }
+.admin-fx-teams {
+  margin: 2px 0 0;
+  font: 800 20px/1.3 var(--font-display); letter-spacing: -.01em; color: var(--ink);
+}
+.admin-fx-teams em {
+  font-family: var(--font-accent); font-style: italic; font-weight: 700; color: var(--flame);
+}
+.admin-fx-meta { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.admin-fx-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+
+/* Mobile admin chrome — sidebar hidden ≤980px; appbar/nav shown instead.
+   Base .appbar-m visibility comes from Dashboard.css (admin root is .shell). */
+.admin-mobile-nav { display: none; }
+.admin-appbar-m .appbar-title em {
+  font-family: var(--font-accent); font-style: italic; font-weight: 700;
+  text-transform: none; color: var(--flame);
+}
+.admin-mobile-logout { min-height: 40px; padding: 0 16px; flex: none; }
+
+@media (max-width: 980px) {
+  .admin-mobile-nav {
+    display: flex; gap: 8px; overflow-x: auto; flex: none;
+    padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--hair);
+    position: sticky; top: 60px; z-index: 29;
+    scrollbar-width: none;
+  }
+  .admin-mobile-nav::-webkit-scrollbar { display: none; }
+  .admin-mobile-nav .chip {
+    text-decoration: none; flex: none; min-height: 44px; align-items: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-mobile-nav .chip { transition: none; }
+}
+
+@media (max-width: 700px) {
+  .admin-fx-grid { grid-template-columns: 1fr; }
+  .admin-fx-list { grid-template-columns: 1fr; }
+  .admin-fx-actions .btn-p, .admin-fx-actions .btn-o { flex: 1 1 100%; }
+}

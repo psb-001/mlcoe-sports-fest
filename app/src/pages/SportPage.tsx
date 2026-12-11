@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SPORT_FORMATS, TEAMS, byId, fmtOf } from '../data/mock';
+import { fixtureStatusLabel, fixturesForSport, formatFixtureDate, loadFixtures, teamName } from '../data/fixtures';
 import '../landing/landing.css';
 import './SportPage.css';
 
@@ -93,6 +94,7 @@ export default function SportPage() {
     if (!reduceMotion) setIntroGone(false);
   }
   const introTlRef = useRef<gsap.core.Timeline | null>(null);
+  const [allFixtures] = useState(loadFixtures);
 
   useEffect(() => {
     if (!meta) return;
@@ -151,8 +153,7 @@ export default function SportPage() {
   if (!meta) return <Navigate to="/" replace />;
 
   const teams = TEAMS.filter(t => fmtOf(t).sport === meta.name);
-  const matchups = [];
-  for (let i = 0; i + 1 < teams.length; i += 2) matchups.push([teams[i], teams[i + 1]] as const);
+  const sportFixtures = fixturesForSport(allFixtures, meta.name);
   const formats = SPORT_FORMATS.filter(f => f.sport === meta.name);
   const ticker = `${meta.name} ★ ${meta.tagline} ★ `.repeat(4);
 
@@ -257,15 +258,20 @@ export default function SportPage() {
                 <p className="section-kicker">Fixtures / 02</p>
                 <h2 id="sportpage-fixtures-title">Road to the <em>final.</em></h2>
               </div>
-              <p>Dates &amp; venue drop here once announced &mdash; the match-ups line up as soon as teams register.</p>
+              <p>{sportFixtures.length > 0
+                ? 'Fixtures are drawn by the organisers — dates, venues and scores update here as matches are played.'
+                : 'Dates & venue drop here once announced — the match-ups line up as soon as teams register.'}</p>
             </div>
-            {matchups.length > 0 && (
+            {sportFixtures.length > 0 && (
               <div className="sportpage-match-grid">
-                {matchups.map(([a, b], i) => (
-                  <article className="sportpage-match reveal-item" key={a.id}>
-                    <p className="sportpage-match-tag">Match 0{i + 1} &middot; {fmtOf(a).label.replace(`${meta.name} · `, '')}</p>
-                    <p className="sportpage-match-teams">{a.name} <em>vs</em> {b.name}</p>
-                    <p className="sportpage-match-meta">Date &amp; venue TBC</p>
+                {sportFixtures.map((fx, i) => (
+                  <article className="sportpage-match reveal-item" key={fx.id}>
+                    <p className="sportpage-match-tag">{fx.stage} &middot; Match 0{i + 1} &middot; {fixtureStatusLabel(fx.status)}</p>
+                    <p className="sportpage-match-teams">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
+                    <p className="sportpage-match-meta">
+                      {formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}
+                      {fx.scoreA || fx.scoreB ? <> &middot; <b>{fx.scoreA || '—'} – {fx.scoreB || '—'}</b></> : null}
+                    </p>
                   </article>
                 ))}
               </div>
@@ -279,7 +285,7 @@ export default function SportPage() {
                 </li>
               ))}
             </ol>
-            {matchups.length === 0 && (
+            {sportFixtures.length === 0 && (
               <p className="sportpage-fixture-note reveal-item">No fixtures yet &mdash; match-ups are drawn once teams register for {meta.name}.</p>
             )}
           </div>
