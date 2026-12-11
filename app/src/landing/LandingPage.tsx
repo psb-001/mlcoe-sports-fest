@@ -133,11 +133,10 @@ export default function LandingPage() {
     </div>
     <main>
       <section id="sports" className="sports-section reveal-section" aria-labelledby="sports-heading">
-        <img className="sports-college-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" />
         <div className="section-wrap sports-inner">
           <div className="section-heading sports-heading">
             <div>
-              <p className="section-kicker"><span aria-hidden="true">&#10022;</span> The lineup / 01</p>
+              <p className="section-kicker sports-kicker"><img className="sports-kicker-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /><span aria-hidden="true">&#10022;</span> The lineup / 01</p>
               <h2 id="sports-heading">Pick your<br/><em>battleground.</em></h2>
             </div>
             <div className="sports-heading-side" />
