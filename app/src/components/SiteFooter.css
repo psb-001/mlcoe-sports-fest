@@ -6,26 +6,36 @@
    Crop is an explicit clipped wrapper (height in em), not negative
    margins, so it holds across font rendering and viewport sizes. */
 .site-footer {
+  position: relative;
   background-color: var(--sky-mid);
   background-image: linear-gradient(180deg, var(--sky-zenith) 0%, #2f7fc4 30%, var(--sky-mid) 62%, var(--sky-horizon) 100%);
   color: var(--bone);
   border-top: 3px solid var(--canary);
-  overflow: hidden;
-  min-height: 100svh;
+  overflow: clip;
+  height: 100svh;
   display: flex; flex-direction: column;
 }
-.site-footer-inner { max-width: 1400px; width: 100%; margin: auto; padding: 40px 6% 6px; flex: 1; display: flex; flex-direction: column; }
-.site-footer-top {
-  display: flex; justify-content: space-between; align-items: flex-start;
-  gap: 28px 48px; flex-wrap: wrap;
+/* Crest breaks the line: absolute in the extreme top-left corner,
+   outside the content flow and padding guide. */
+.sf-crest-corner {
+  position: absolute; z-index: 4;
+  top: 16px; left: 16px;
+  height: 142px; width: auto; display: block;
+  filter: drop-shadow(0 8px 18px rgb(16 24 40 / .35));
 }
-.site-footer-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.site-footer-brand img { height: 96px; width: auto; display: block; flex: none; filter: drop-shadow(0 8px 18px rgb(16 24 40 / .35)); }
-.site-footer-brand span {
-  font: 800 19px/1.1 var(--font-display); letter-spacing: -.02em; color: var(--bone);
+.site-footer-inner { max-width: 1400px; width: 100%; margin: 0 auto; padding: 24px 6% 0; flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+.site-footer-top { display: block; }
+.site-footer-row { display: flex; justify-content: flex-end; align-items: flex-start; gap: 20px 48px; }
+.sf-underbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 28px;
+  margin-top: 22px; padding-top: 4px;
 }
-.site-footer-brand em { font-family: var(--font-accent); font-style: italic; font-weight: 700; color: var(--canary); }
-.site-footer-nav { display: flex; gap: 48px; flex-wrap: wrap; }
+.sf-socials { margin-top: 0; }
+.sf-socials { display: flex; gap: 10px; }
+.sf-socials a { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--bone); border-radius: 50%; color: var(--bone); }
+.sf-socials a:hover { background: var(--canary); border-color: var(--canary); color: var(--ink); }
+.sf-socials svg { width: 21px; height: 21px; }
+.site-footer-nav { display: flex; gap: 48px; }
 .sf-group h3 {
   margin: 0 0 2px; font-size: 11px; font-weight: 800; letter-spacing: .16em;
   text-transform: uppercase; color: var(--canary);
@@ -37,21 +47,20 @@
 .sf-group a:hover { color: var(--canary); }
 .sf-sports {
   display: flex; flex-wrap: wrap; gap: 2px 22px;
-  margin-top: 14px; padding-top: 8px;
-  border-top: 1px solid rgb(255 255 255 / .28);
+  flex: 1 1 240px; min-width: 0;
 }
 .sf-sports a {
   display: inline-flex; align-items: center; min-height: 44px;
   color: var(--bone); text-decoration: none; font-size: 14px; font-weight: 600;
 }
 .sf-sports a:hover { color: var(--canary); }
-.sf-middle { margin: auto 0; text-align: center; padding: 30px 0 14px; }
+.sf-middle { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8px 0; }
 .sf-emblem {
-  width: min(640px, 86vw); height: auto; display: block; margin: 0 auto;
+  width: auto; height: 100%; min-height: 0; max-height: 100%; max-width: min(640px, 86vw); object-fit: contain; display: block;
   filter: drop-shadow(0 14px 26px rgb(16 24 40 / .32));
 }
 .sf-middle-line {
-  margin: 22px 0 0; font-family: var(--font-accent); font-style: italic; font-weight: 700;
+  flex: none; margin: 10px 0 0; font-family: var(--font-accent); font-style: italic; font-weight: 700;
   font-size: clamp(28px, 4.4vw, 54px); line-height: 1.05; color: #fff;
   text-shadow: 0 2px 18px rgb(16 24 40 / .35);
 }
@@ -72,20 +81,28 @@
 }
 .sf-wordmark-wrap {
   height: .82em; overflow: hidden;
-  font-size: clamp(46px, 15vw, 230px);
+  font-size: min(15vw, 24svh, 230px);
   margin-top: 8px;
 }
 .sf-wordmark {
   font-family: var(--font-display); font-weight: 800; line-height: .82;
   letter-spacing: -.03em; text-align: center; white-space: nowrap; color: var(--ink);
 }
-.site-footer a:focus-visible, .site-footer-brand span:focus-visible {
+.site-footer a:focus-visible {
   outline: 3px solid var(--canary); outline-offset: 3px; border-radius: 4px;
 }
-@media (max-width: 600px) {
-  .site-footer-inner { padding: 32px 6% 4px; }
-  .site-footer-top { gap: 18px; }
-  .site-footer-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8vw; width: 100%; }
+.sf-socials a:focus-visible { border-radius: 50%; }
+@media (max-width: 800px) {
+  .site-footer { height: auto; min-height: 100svh; }
+  .sf-crest-corner { top: 12px; left: 12px; height: 104px; }
+  .site-footer-inner { padding: 128px 6% 4px; display: flex; flex-direction: column; }
+  .site-footer-row { gap: 18px; flex-wrap: wrap; margin-left: 0; }
+  .sf-socials { margin-top: 0; }
+  .sf-sports { flex-basis: 100%; }
+  .sf-middle { margin: auto 0; }
+  .sf-emblem { width: min(86vw, 520px); height: auto; }
+  .sf-wordmark-wrap { font-size: 14vw; }
+  .site-footer-nav { display: grid; grid-template-columns: max-content max-content; gap: 18px; flex: 1; min-width: 200px; }
   .sf-signoff { justify-content: flex-start; }
   .sf-italic { order: -1; width: 100%; }
 }
