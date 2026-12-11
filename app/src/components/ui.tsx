@@ -201,7 +201,7 @@ export function SideNav({ active }: { active: string }) {
     <aside className="sidenav">
       <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
         <div className="brand-row">
-          <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+          <Link to="/" aria-label="Go to home"><img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} /></Link>
           <span className="brand-name">MLCOE <em>Sports</em></span>
         </div>
         <nav className="navlist" aria-label="Student">
@@ -250,7 +250,7 @@ export function AppBarM({ title, backTo }: { title: string; backTo?: string }) {
             <span style={{ fontSize: 20, fontWeight: 800 }}>←</span>
           </Link>
         ) : (
-          <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} />
+          <Link to="/" aria-label="Go to home"><img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} /></Link>
         )}
         <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "#fff" }}>{title}</span>
       </div>

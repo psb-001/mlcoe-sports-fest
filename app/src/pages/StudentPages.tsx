@@ -44,7 +44,7 @@ export function AppShell() {
                 ←
               </Link>
             ) : (
-              <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 44, width: "auto", display: "block", flex: "none", background: "var(--paper)", borderRadius: 8, padding: "3px 6px" }} />
+              <Link to="/" aria-label="Go to home"><img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 44, width: "auto", display: "block", flex: "none", background: "var(--paper)", borderRadius: 8, padding: "3px 6px" }} /></Link>
             )}
             <span className="appbar-title">{title}</span>
           </div>

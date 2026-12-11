@@ -114,7 +114,7 @@ export default function LandingPage() {
     <section className="landing-hero" aria-labelledby="hero-title">
       <ShaderSkyCanvas paused={paused}/>
       <nav className="landing-nav" aria-label="Main navigation"><div className="nav-dock"><a href="#sports">Sports</a><Link className="nav-dock-login" to="/login">Login <span aria-hidden="true">↗</span></Link></div></nav>
-      <div id="top" className="hero-content"><img className="hero-college-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.webp" alt="MLCOE Sports" /></div>
+      <div id="top" className="hero-content"><Link to="/#top" aria-label="Go to home"><img className="hero-college-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.webp" alt="MLCOE Sports" /></div>
       <div className="sticker-set">{[['/sports/football.webp', 'Football player illustration', 'pos-1'], ['/sports/cricket.webp', 'Cricket player illustration', 'pos-2'], ['/sports/kabaddi.webp', 'Kabaddi players illustration', 'pos-3'], ['/sports/volleyball.webp', 'Volleyball player illustration', 'pos-4'], ['/sports/kho-kho.webp', 'Kho-Kho players illustration', 'pos-5'], ['/sports/badminton.webp', 'Badminton players illustration', 'pos-6'], ['/sports/table-tennis.webp', 'Table tennis players illustration', 'pos-7'], ['/sports/chess.webp', 'Chess illustration', 'pos-8']].map(([src, alt, cls]) => <img key={cls} src={src} alt={alt} className={`hero-sport-img ${cls}`} />)}</div>
       <a className="scroll-cue" href="#sports">SCROLL TO EXPLORE <span>↓</span></a><button className="motion-toggle" type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play motion' : 'Pause motion'}>{paused ? '▶' : 'Ⅱ'}<span>{paused ? 'Play' : 'Pause'} motion</span></button>
     </section>
@@ -122,8 +122,8 @@ export default function LandingPage() {
       <div className="marquee-track">
         {[0, 1].map((half) => (
           <div className="marquee-half" key={half} aria-hidden={half === 1 ? true : undefined}>
-            {[0, 1].map((repeat) => (
-              <span className="marquee-unit" key={repeat} aria-hidden={repeat === 1 ? true : undefined}>
+            {[0, 1, 2, 3].map((repeat) => (
+              <span className="marquee-unit" key={repeat} aria-hidden={repeat > 0 ? true : undefined}>
                 FOOTBALL ★ CRICKET ★ VOLLEYBALL ★ KABADDI ★ KHO-KHO ★ BADMINTON ★ TABLE TENNIS ★ CHESS ★
               </span>
             ))}
@@ -139,7 +139,7 @@ export default function LandingPage() {
               <p className="section-kicker"><span aria-hidden="true">&#10022;</span> The lineup / 01</p>
               <h2 id="sports-heading">Pick your<br/><em>battleground.</em></h2>
             </div>
-            <div className="sports-heading-side"><img className="sports-heading-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></div>
+            <div className="sports-heading-side"><Link to="/#top" aria-label="Go to home"><img className="sports-heading-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link></div>
           </div>
           <div className="sports-grid">
             {sports.map(([name, detail, squad, tint, img, tagline], i) => (
@@ -166,24 +166,6 @@ export default function LandingPage() {
             ))}
           </div>
           <p className="sports-footline"><span className="sports-footline-title">One ground. Eight games.</span><span className="sports-footline-sub">Your branch team is waiting.</span></p>
-        </div>
-      </section>
-      {/* TEMPORARY: heads-up strip below sports - replace with the real
-          fixtures/schedule block once dates & venue are announced. */}
-      <section className="sports-temp reveal-section" aria-label="Temporary notice: fixtures coming soon">
-        <div className="section-wrap">
-          <div className="reveal-item">
-            <div className="sports-temp-card">
-              <div className="sports-temp-copy">
-                <p className="sports-temp-eyebrow"><span aria-hidden="true">&#10022;</span> Heads up / Temporary</p>
-                <h3>Fixtures dropping <em>soon.</em></h3>
-                <p>Dates, venue &amp; match timings land here shortly. Till then - pick your sport above and get your branch squad ready.</p>
-              </div>
-              <div className="sports-temp-actions">
-                <Link className="sports-temp-btn sports-temp-btn--primary" to="/login">Login <span aria-hidden="true">&#8599;</span></Link>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
       <section className="schedule-section reveal-section"><div className="section-wrap schedule-layout"><div className="section-heading"><p className="section-kicker">THE GAME PLAN / 02</p><h2>Four days.<br/><em>All in.</em></h2><p>From the first whistle to the final cheer, here’s how the action unfolds.</p></div><div className="schedule-list">{days.map(([day, event]) => <div className="schedule-row reveal-item" key={day}><span>{day}</span><strong>{event}</strong><small>TBC</small></div>)}<p className="schedule-note">Exact dates and venue will be shared once announced.</p></div></div></section>

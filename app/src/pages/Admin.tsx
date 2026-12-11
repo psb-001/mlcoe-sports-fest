@@ -161,7 +161,7 @@ export default function AdminPage() {
       <aside className="sidenav">
         <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
           <div className="brand-row">
-            <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ width: "auto", display: "block", flex: "none" }} />
+            <Link to="/" aria-label="Go to home"><img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ width: "auto", display: "block", flex: "none" }} /></Link>
             <div>
               <div className="brand-name">MLCOE <em>Sports</em></div>
               <span
@@ -519,7 +519,7 @@ export function AdminTeamPage() {
       <header className="admin-team-topbar">
         <Link className="admin-team-back" to="/admin#admin-teams">&larr; All registered teams</Link>
         <span className="admin-team-topbar-brand">
-          <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" />
+          <Link to="/" aria-label="Go to home"><img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link>
           <span>MLCOE <em>Sports</em></span>
           <span className="admin-team-badge">ADMIN</span>
         </span>

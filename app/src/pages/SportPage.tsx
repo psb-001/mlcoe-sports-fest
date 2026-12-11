@@ -178,7 +178,7 @@ export default function SportPage() {
       <section className="sportpage-hero" style={{ '--sp-tint': meta.color } as React.CSSProperties}>
         <div className="sportpage-burst" aria-hidden="true" />
         <div className="sportpage-topbar">
-          <img className="sportpage-college-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" />
+          <Link to="/" aria-label="Go to home"><img className="sportpage-college-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link>
           <Link className="sportpage-login" to={`/login?next=${encodeURIComponent(`/app?sport=${meta.name}`)}`}>Log in <span aria-hidden="true">&#8599;</span></Link>
         </div>
         <div className="sportpage-hero-grid">

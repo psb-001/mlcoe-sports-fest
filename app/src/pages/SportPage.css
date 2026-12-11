@@ -36,7 +36,7 @@
 .sportpage-intro-img { width: min(44vw, 270px); height: auto; filter: drop-shadow(8px 10px 0 rgb(28 28 30 / .18)); }
 .sportpage-intro-name {
   margin: 0; font: 800 clamp(52px, 13vw, 140px)/.95 var(--font-display);
-  letter-spacing: -.02em; text-transform: uppercase;
+  letter-spacing: -.02em; text-transform: uppercase; white-space: nowrap;
 }
 .sportpage-intro-name span { display: inline-block; }
 .sportpage-intro-tag {
@@ -44,7 +44,7 @@
   font-size: clamp(22px, 4vw, 34px); line-height: 1.15;
 }
 .sportpage-intro-skip {
-  position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+  position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   margin: 0; font: 800 11px var(--font-display); letter-spacing: .18em;
   text-transform: uppercase; opacity: .6; white-space: nowrap;
 }
@@ -54,7 +54,10 @@
   --sp-tint: #bfe0ff;
   position: relative; isolation: isolate; overflow: hidden;
   min-height: 100svh; display: flex; flex-direction: column;
-  padding: clamp(18px, 3vw, 30px) clamp(1.25rem, 5vw, 3rem) 0;
+  padding: max(clamp(18px, 3vw, 30px), env(safe-area-inset-top))
+    max(clamp(1.25rem, 5vw, 3rem), env(safe-area-inset-right))
+    0
+    max(clamp(1.25rem, 5vw, 3rem), env(safe-area-inset-left));
   background: linear-gradient(180deg, var(--sky-zenith) 0%, #2f7fc4 38%, var(--sky-mid) 72%, var(--sky-horizon) 100%);
   color: var(--white);
 }
@@ -174,13 +177,14 @@
 
 .sportpage-marquee {
   position: relative; z-index: 2; overflow: hidden;
-  margin-inline: calc(-1 * clamp(1.25rem, 5vw, 3rem));
+  margin-inline: calc(-1 * max(clamp(1.25rem, 5vw, 3rem), env(safe-area-inset-left)))
+    calc(-1 * max(clamp(1.25rem, 5vw, 3rem), env(safe-area-inset-right)));
   background: var(--ink); color: var(--canary);
-  border-block: 3px solid var(--ink); padding-block: 14px;
+  border-block: 3px solid var(--canary); padding-block: 17px;
 }
 .sportpage-marquee-track {
   display: flex; width: max-content; white-space: nowrap;
-  font: 800 clamp(15px, 2vw, 20px) var(--font-display); letter-spacing: .1em; text-transform: uppercase;
+  font: 800 17px var(--font-display); letter-spacing: .06em; text-transform: uppercase;
 }
 .sportpage-marquee-track span { padding-right: .5em; }
 
@@ -333,11 +337,22 @@
   .sportpage-hero-grid { grid-template-columns: 1fr; text-align: center; padding-top: 2rem; }
   .sportpage-kicker, .sportpage-chips, .sportpage-hero-cta { justify-content: center; }
   .sportpage-hero-note { margin-inline: auto; }
-  .sportpage-artwrap { min-height: 280px; order: -1; }
+  /* Orbit is absolutely positioned and sized min(96%,600px) of the
+     artwrap width, but the artwrap height came only from the img
+     (<=340px), so at ~568-860px widths the orbit spilled ~75-130px
+     over the topbar above and the kicker/title below. Size the
+     artwrap to the orbit itself: 96% of (viewport - hero side
+     padding), capped at the orbit's 600px max. */
+  .sportpage-artwrap { min-height: min(600px, calc(96vw - 1.92 * clamp(1.25rem, 5vw, 3rem) + 4px)); order: -1; }
   .sportpage-img { width: min(72%, 340px); }
   .sportpage-rules-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
+  /* Intro name: the base clamp's 52px floor is wider than a small
+     viewport for long names ("TABLE TENNIS" broke mid-word at
+     320px). Scale with the viewport instead; nowrap (base rule)
+     keeps every letter-span on one line. */
+  .sportpage-intro-name { font-size: clamp(30px, 11.5vw, 52px); }
   .sportpage-hero { min-height: auto; }
   .sportpage-title { font-size: clamp(42px, 13vw, 64px); }
   .sportpage-rule { padding-left: 24px; padding-top: 64px; }
