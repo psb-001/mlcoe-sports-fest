@@ -21,7 +21,7 @@ const SPORT_LINKS: Array<[string, string]> = [
 export default function SiteFooter() {
   return (
     <footer id="site-footer" className="site-footer">
-      <Link className="sf-crest-corner" to="/#top" aria-label="Go to home"><img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link>
+      <Link className="sf-crest-corner" to="/#top" aria-label="Go to home"><img src="/mes-logo-medium.webp" srcSet="/mes-logo-small.webp 256w, /mes-logo-medium.webp 384w, /mes-logo.webp 512w" sizes="101px" width={512} height={527} alt="Maharashtra Education Society emblem" /></Link>
       <div className="site-footer-inner">
         <div className="sf-links-layout">
           <nav className="sf-sports" aria-label="Sports">
@@ -59,7 +59,7 @@ export default function SiteFooter() {
           </div>
         </div>
         <div className="sf-middle" aria-hidden="true">
-          <img className="sf-emblem" src="/champions-emblem.webp" alt="" loading="lazy" />
+          <img className="sf-emblem" src="/champions-emblem.webp" width={1100} height={770} alt="" loading="lazy" />
           <p className="sf-middle-line">See you on the <em>ground.</em></p>
         </div>
       </div>

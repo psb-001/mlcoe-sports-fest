@@ -56,7 +56,7 @@
 .schedule-section { background: var(--paper); padding: 100px 0; }.schedule-layout { display: grid; grid-template-columns: .8fr 1.2fr; gap: 80px; }.schedule-layout .section-heading { display: block; }.schedule-layout .section-heading > p:last-child { margin-top: 24px; }.schedule-row { display: grid; grid-template-columns: 80px 1fr auto; align-items: center; gap: 20px; padding: 22px 0; border-bottom: 1px solid var(--hair-strong); }.schedule-row:first-child { border-top: 1px solid var(--hair-strong); }.schedule-row > span { font-size: 12px; font-weight: 800; text-transform: uppercase; }.schedule-row strong { font: 800 18px var(--font-display); }.schedule-row small { border: 1px solid var(--hair-strong); border-radius: 999px; padding: 4px 10px; font-weight: 800; }.schedule-note { color: var(--muted); font-size: 13px; }
 .cta-band,.landing-footer { background: var(--ink); color: var(--paper); }.cta-inner { display: flex; justify-content: space-between; align-items: end; gap: 30px; padding-top: 80px; padding-bottom: 80px; }.cta-inner .section-heading { display: block; margin: 0; }.cta-inner .section-kicker { color: var(--canary); }.landing-footer { padding: 24px 6%; display: flex; justify-content: space-between; gap: 20px; border-top: 1px solid rgb(255 255 255 / .2); font-size: 12px; }
 @media (max-width: 800px) { .landing-nav { padding: 20px 5%; }.nav-links { display: none; }.hero-content { margin-top: 0; }.hero-sticker { width: 135px; }.sticker-left-top { left: 2%; }.sticker-left-bottom { left: 5%; }.sticker-right { right: 2%; }.hero-badge { display: none; }.sports-grid { grid-template-columns: repeat(2,1fr); }.schedule-layout { gap: 35px; } }
-@media (max-width: 600px) { .landing-hero { min-height: 100svh; padding-bottom: 18px; }.landing-brand b { display: none; }.landing-brand .brand-logo { height: 48px; }.nav-dock { padding: 4px; gap: 2px; }.nav-dock a { padding: 8px 12px; font-size: 13px; }.nav-login { min-height: 42px; padding: 0 16px; }.hero-content { margin-top: 0; padding: 12px 20px; }.hero-title { font-size: 44px; margin: 20px 0; }.hero-logo-img { width: min(72vw, 400px); }.hero-sub { font-size: 15px; }.hero-meta { gap: 6px; margin-top: 18px; }.hero-meta span { font-size: 10px; }.sticker-set { display: contents; }.hero-sport-img { width: clamp(64px, 18vw, 96px); }.pos-1 { left: 2%; top: 15%; transform: rotate(-5deg); }.pos-2 { right: 2%; top: 15%; transform: rotate(4deg); }.pos-3 { left: 1%; top: 67%; transform: rotate(3deg); }.pos-4 { right: 1%; top: 67%; transform: rotate(-3deg); }.pos-5 { left: 4%; bottom: 10%; width: clamp(72px, 20vw, 110px); transform: rotate(-2deg); }.pos-6 { right: 4%; bottom: 10%; width: clamp(72px, 20vw, 110px); transform: rotate(2deg); }.pos-7 { left: 21%; top: 10%; width: clamp(56px, 15vw, 80px); transform: rotate(2deg); }.pos-8 { right: 21%; top: 10%; width: clamp(56px, 15vw, 80px); transform: rotate(-2deg); }.hero-college-logo { height: 96px; }.sticker-caption { padding: 5px 2px 1px; }.sticker-caption strong { font-size: 12px; }.sticker-caption span { font-size: 9px; }.hero-star { font-size: 20px; }.star-one { left: 7%; top: 20%; }.star-two { right: 5%; top: 28%; }.star-three { display: none; }.scroll-cue { position: relative; left: auto; bottom: auto; transform: none; align-self: center; margin-top: 24px; }.motion-toggle { right: 4%; bottom: 24px; min-width: 44px; min-height: 44px; }.motion-toggle span { display: none; }.sports-section { padding-top: 75px; padding-bottom: 75px; }.section-heading { display: block; }.sports-side-line { text-align: left; margin-top: 14px; }.section-heading > p:last-child { margin-top: 20px; }.sports-grid { gap: 10px; }.sport-info { padding: 14px; }.sport-info h3 { font-size: 18px; }.sport-info div span { font-size: 10px; }.schedule-section { padding: 75px 0; }.schedule-layout { grid-template-columns: 1fr; gap: 0; }.schedule-row { grid-template-columns: 60px 1fr auto; gap: 10px; }.schedule-row strong { font-size: 16px; }.cta-inner { display: block; padding-top: 65px; padding-bottom: 65px; }.cta-inner .pill { margin-top: 30px; }.landing-footer { flex-direction: column; gap: 8px; } }
+@media (max-width: 600px) { .landing-hero { min-height: 100svh; padding-bottom: 18px; }.landing-brand b { display: none; }.landing-brand .brand-logo { height: 48px; }.nav-dock { padding: 4px; gap: 2px; }.nav-dock a { padding: 8px 12px; font-size: 13px; }.nav-login { min-height: 42px; padding: 0 16px; }.hero-content { margin-top: 0; padding: 12px 20px; }.hero-title { font-size: 44px; margin: 20px 0; }.hero-logo-img { width: min(72vw, 400px); }.hero-sub { font-size: 15px; }.hero-meta { gap: 6px; margin-top: 18px; }.hero-meta span { font-size: 10px; }.sticker-set { display: contents; }.hero-sport-img { width: clamp(64px, 18vw, 96px); }.pos-1 { left: 2%; top: 15%; transform: rotate(-5deg); }.pos-2 { right: 2%; top: 15%; transform: rotate(4deg); }.pos-3 { left: 1%; top: 67%; transform: rotate(3deg); }.pos-4 { right: 1%; top: 67%; transform: rotate(-3deg); }.pos-5 { left: 4%; bottom: 10%; width: clamp(72px, 20vw, 110px); transform: rotate(-2deg); }.pos-6 { right: 4%; bottom: 10%; width: clamp(72px, 20vw, 110px); transform: rotate(2deg); }.pos-7 { left: 21%; top: 10%; width: clamp(56px, 15vw, 80px); transform: rotate(2deg); }.pos-8 { right: 21%; top: 10%; width: clamp(56px, 15vw, 80px); transform: rotate(-2deg); }.hero-college-logo { height: 96px; }.sticker-caption { padding: 5px 2px 1px; }.sticker-caption strong { font-size: 12px; }.sticker-caption span { font-size: 9px; }.hero-star { font-size: 20px; }.star-one { left: 7%; top: 20%; }.star-two { right: 5%; top: 28%; }.star-three { display: none; }.scroll-cue { position: relative; left: auto; bottom: auto; transform: none; align-self: center; margin-top: 24px; }.motion-toggle { right: 4%; bottom: 24px; min-width: 44px; min-height: 44px; font-size: 12px; }.motion-toggle span { display: inline; }.sports-section { padding-top: 75px; padding-bottom: 75px; }.section-heading { display: block; }.sports-side-line { text-align: left; margin-top: 14px; }.section-heading > p:last-child { margin-top: 20px; }.sports-grid { gap: 10px; }.sport-info { padding: 14px; }.sport-info h3 { font-size: 18px; }.sport-info div span { font-size: 10px; }.schedule-section { padding: 75px 0; }.schedule-layout { grid-template-columns: 1fr; gap: 0; }.schedule-row { grid-template-columns: 60px 1fr auto; gap: 10px; }.schedule-row strong { font-size: 16px; }.cta-inner { display: block; padding-top: 65px; padding-bottom: 65px; }.cta-inner .pill { margin-top: 30px; }.landing-footer { flex-direction: column; gap: 8px; } }
 @media (prefers-reduced-motion: reduce) { .hero-star { animation: none; }.landing .pill { transition: none; } }
 
 /* ================= SPORTS / BATTLEGROUND =================
@@ -367,8 +367,28 @@ button.sports-temp-btn { cursor: pointer; }
   .sport-dialog-actions { gap: 8px; margin-top: 14px; }
   .sport-dialog-actions .sports-temp-btn { flex: 1 1 auto; justify-content: center; }
 }
-@media (max-width: 700px) and (max-height: 600px) {
-  .sport-dialog-art img { height: 64px; }
+@media (max-width: 700px) and (max-height: 600px) and (orientation: landscape) {
+  /* Short landscape screens: side-by-side dialog so the actions stay
+     visible without scrolling inside the card. */
+  .sport-dialog-card { grid-template-columns: 34% 1fr; }
+  .sport-dialog-art { border-bottom: 0; border-right: 2.5px solid var(--ink); padding: 16px 10px; }
+  .sport-dialog-art img { height: auto; max-height: 60dvh; max-width: 92%; }
+  .sport-dialog-info { padding: 14px 18px; }
+  .sport-dialog-facts { margin-top: 8px; }
+  .sport-dialog-actions { margin-top: 10px; flex-wrap: nowrap; }
+  .sport-dialog-actions .sports-temp-btn { flex: 1 1 0; padding-inline: 10px; }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  /* Very short landscape (e.g. 568x320): tighten type/spacing so the
+     dialog actions fit without scrolling. */
+  .sport-dialog-info { padding: 10px 14px; }
+  .sport-dialog-info h3 { font-size: 24px; margin-top: 2px; }
+  .sport-dialog-tagline { font-size: 16px; margin-top: 2px; }
+  .sport-dialog-facts { margin-top: 6px; }
+  .sport-dialog-facts > div { padding: 3px 0; }
+  .sport-dialog-facts dd { font-size: 12.5px; line-height: 1.25; }
+  .sport-dialog-actions { margin-top: 8px; }
+  .sport-dialog-actions .sports-temp-btn { padding-block: 8px; }
 }
 @media (max-width: 600px) {
   .sports-temp-card { gap: 18px; }
@@ -460,4 +480,20 @@ button.sports-temp-btn { cursor: pointer; }
   .sports-heading-side { grid-column: 2; grid-row: 2; position: relative; align-self: stretch; margin: 0; }
   .sports-heading-side a { position: absolute; inset: 0 0 -10px; display: flex; justify-content: flex-end; }
   .sports-heading-crest { height: 100%; width: auto; }
+}
+/* Short landscape phones: the portrait hero is taller than the viewport,
+   which sliced the wordmark at the fold and pushed the scroll cue + motion
+   toggle off-screen. Compact the logos, shrink stickers, and pin the
+   controls inside the first screen. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .landing-nav { padding: 10px 5% 0; }
+  .hero-content { gap: 8px; padding: 2px 20px 64px; }
+  .hero-college-logo { height: 54px; }
+  .hero-logo-img { width: min(34vw, 300px); }
+  .hero-sport-img { width: min(17vw, 110px); }
+  .pos-5, .pos-6 { display: none; }
+  .pos-1 { top: 32%; }
+  .pos-2 { top: 40%; }
+  .scroll-cue { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin-top: 0; }
+  .motion-toggle { bottom: max(10px, env(safe-area-inset-bottom)); }
 }

@@ -472,6 +472,14 @@ function createShaderSky(canvas, initial = {}) {
     raf = requestAnimationFrame(tick);
   }
   let pixelScale = 1;
+  /* Adaptive quality: if real draw times blow the 30fps budget on a weak
+     GPU, shrink the backing store (the clouds are soft by design, so this
+     is barely visible) instead of grinding. Multiplier only ever steps
+     down, to a floor, and resets on resize/orientation changes. */
+  let adaptiveScale = 1;
+  let frameEma: number | null = null;
+  let lastDrawAt: number | null = null;
+  let drawsSinceAdapt = 0;
   const resize = () => {
     const parent = canvas.parentElement;
     if (!parent) return false;
@@ -479,7 +487,7 @@ function createShaderSky(canvas, initial = {}) {
     const h = parent.clientHeight;
     if (w <= 0 || h <= 0) return false;
     // Clouds are soft by design: fewer pixels keep touch devices responsive.
-    const dpr = Math.min(window.devicePixelRatio || 1, mobileMedia.matches ? 0.75 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, mobileMedia.matches ? 0.75 : 2) * adaptiveScale;
     pixelScale = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h)));
     const width = Math.max(1, Math.floor(w * pixelScale));
     const height = Math.max(1, Math.floor(h * pixelScale));
@@ -492,6 +500,14 @@ function createShaderSky(canvas, initial = {}) {
     if (!lost) gl.viewport(0, 0, canvas.width, canvas.height);
     return true;
   };
+  const onMobileChange = () => {
+    adaptiveScale = 1;
+    frameEma = null;
+    lastDrawAt = null;
+    drawsSinceAdapt = 0;
+    resize();
+  };
+  mobileMedia.addEventListener("change", onMobileChange);
   const mqReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const onReduce = () => {
     reduce = mqReduce.matches;
@@ -566,6 +582,33 @@ function createShaderSky(canvas, initial = {}) {
     gl.uniform1f(uFlash, flashAt(clock * 1e3));
     gl.uniform2f(uFlashPos, strike.x, strike.y);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    /* Measure the interval between actual draws instead: drawArrays()
+       returns immediately on most drivers (work queues to the GPU), so
+       wall-time around the call understates cost. With the 30fps mobile
+       throttle, healthy intervals sit near 33ms; sustained intervals
+       above ~50ms mean draws cannot keep up. */
+    const nowDraw = performance.now();
+    if (lastDrawAt !== null) {
+      const interval = nowDraw - lastDrawAt;
+      frameEma = frameEma === null ? interval : frameEma * 0.9 + interval * 0.1;
+    }
+    lastDrawAt = nowDraw;
+    drawsSinceAdapt++;
+    if (
+      mobileMedia.matches &&
+      drawsSinceAdapt >= 30 &&
+      frameEma !== null &&
+      frameEma > 50 &&
+      adaptiveScale > 0.45
+    ) {
+      /* Trade pixels for smoothness and re-measure from a clean slate. */
+      adaptiveScale = Math.max(0.45, adaptiveScale * 0.75);
+      frameEma = null;
+      drawsSinceAdapt = 0;
+      resize();
+    } else if (drawsSinceAdapt >= 30) {
+      drawsSinceAdapt = 0;
+    }
     if (live || (easing && shown() && !options.paused)) raf = requestAnimationFrame(tick);
   };
   const redraw = () => {
@@ -618,6 +661,7 @@ function createShaderSky(canvas, initial = {}) {
       mo.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       mqReduce.removeEventListener("change", onReduce);
+      mobileMedia.removeEventListener("change", onMobileChange);
       mqDark.removeEventListener("change", syncTheme);
       window.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("webglcontextlost", onLost);

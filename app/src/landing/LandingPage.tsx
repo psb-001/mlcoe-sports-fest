@@ -130,8 +130,8 @@ export default function LandingPage() {
     <section className="landing-hero" aria-labelledby="hero-title">
       <ShaderSkyCanvas paused={paused}/>
       <nav className="landing-nav" aria-label="Main navigation"><div className="nav-dock"><a href="#sports">Sports</a><Link className="nav-dock-login" to="/login">Login <span aria-hidden="true">↗</span></Link></div></nav>
-      <div id="top" className="hero-content"><Link to="/#top" aria-label="Go to home"><img className="hero-college-logo" src="/mes-logo.webp" srcSet="/mes-logo-small.webp 256w, /mes-logo.webp 512w" sizes="(max-width: 600px) 96px, 170px" fetchPriority="high" alt="Maharashtra Education Society emblem" /></Link><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.webp" srcSet="/mlcoe-sports-sticker-small.webp 700w, /mlcoe-sports-sticker.webp 1400w" sizes="(max-width: 600px) 60vw, (max-width: 913px) 420px, 46vw" fetchPriority="high" alt="MLCOE Sports" /></div>
-      <div className="sticker-set">{[['/sports/football.webp', 'Football player illustration', 'pos-1'], ['/sports/cricket.webp', 'Cricket player illustration', 'pos-2'], ['/sports/kabaddi.webp', 'Kabaddi players illustration', 'pos-3'], ['/sports/volleyball.webp', 'Volleyball player illustration', 'pos-4'], ['/sports/kho-kho.webp', 'Kho-Kho players illustration', 'pos-5'], ['/sports/badminton.webp', 'Badminton players illustration', 'pos-6'], ['/sports/table-tennis.webp', 'Table tennis players illustration', 'pos-7'], ['/sports/chess.webp', 'Chess illustration', 'pos-8']].map(([src, alt, cls]) => <img key={cls} src={src} srcSet={`${src.replace(".webp", "-small.webp")} 400w, ${src} 800w`} sizes="(max-width: 600px) 39vw, 215px" decoding="async" alt={alt} className={`hero-sport-img ${cls}`} />)}</div>
+      <div id="top" className="hero-content"><Link to="/#top" aria-label="Go to home"><img className="hero-college-logo" src="/mes-logo.webp" srcSet="/mes-logo-small.webp 256w, /mes-logo-medium.webp 384w, /mes-logo.webp 512w" sizes="(max-width: 600px) 96px, 170px" width={512} height={527} fetchPriority="high" alt="Maharashtra Education Society emblem" /></Link><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.webp" srcSet="/mlcoe-sports-sticker-small.webp 700w, /mlcoe-sports-sticker-medium.webp 1000w, /mlcoe-sports-sticker.webp 1400w" sizes="(max-width: 600px) 60vw, (max-width: 913px) 420px, 46vw" width={1400} height={467} fetchPriority="high" alt="MLCOE Sports" /></div>
+      <div className="sticker-set">{[['/sports/football.webp', 'Football player illustration', 'pos-1'], ['/sports/cricket.webp', 'Cricket player illustration', 'pos-2'], ['/sports/kabaddi.webp', 'Kabaddi players illustration', 'pos-3'], ['/sports/volleyball.webp', 'Volleyball player illustration', 'pos-4'], ['/sports/kho-kho.webp', 'Kho-Kho players illustration', 'pos-5'], ['/sports/badminton.webp', 'Badminton players illustration', 'pos-6'], ['/sports/table-tennis.webp', 'Table tennis players illustration', 'pos-7'], ['/sports/chess.webp', 'Chess illustration', 'pos-8']].map(([src, alt, cls]) => <img key={cls} src={src} srcSet={`${src.replace(".webp", "-small.webp")} 400w, ${src} 800w`} sizes="(max-width: 600px) 39vw, 215px" decoding="async" width={800} height={800} alt={alt} className={`hero-sport-img ${cls}`} />)}</div>
       <a className="scroll-cue" href="#sports">SCROLL TO EXPLORE <span>↓</span></a><button className="motion-toggle" type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play motion' : 'Pause motion'}>{paused ? '▶' : 'Ⅱ'}<span>{paused ? 'Play' : 'Pause'} motion</span></button>
     </section>
     <div className="marquee">
@@ -155,12 +155,12 @@ export default function LandingPage() {
               <p className="section-kicker"><span aria-hidden="true">&#10022;</span> The lineup / 01</p>
               <h2 id="sports-heading">Pick your<br/><em>battleground.</em></h2>
             </div>
-            <div className="sports-heading-side"><Link to="/#top" aria-label="Go to home"><img className="sports-heading-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link></div>
+            <div className="sports-heading-side"><Link to="/#top" aria-label="Go to home"><img className="sports-heading-crest" src="/mes-logo-medium.webp" srcSet="/mes-logo-small.webp 256w, /mes-logo-medium.webp 384w, /mes-logo.webp 512w" sizes="(max-width: 800px) 80px, 140px" width={512} height={527} alt="Maharashtra Education Society emblem" /></Link></div>
           </div>
           <div className="sports-grid">
             {sports.map(([name, detail, squad, tint, img, tagline], i) => (
               <article className="sport-card reveal-item" key={name}>
-                <button type="button" className="sport-card-link" aria-haspopup="dialog" aria-label={`View ${name} details`} onClick={() => setSelectedSport(i)}>
+                <button type="button" className="sport-card-link" aria-haspopup="dialog" onClick={() => setSelectedSport(i)}>
                 <div className="sport-card-inner">
                   <div className={`sport-art tint-${tint}`}>
                     <span className="sport-num-chip" aria-hidden="true">{`0${i + 1}`}</span>
@@ -193,7 +193,7 @@ export default function LandingPage() {
             <button type="button" className="sport-dialog-close" aria-label="Close dialog" onClick={() => setSelectedSport(null)}><span aria-hidden="true">&times;</span></button>
             <div className="sport-dialog-art" style={{ backgroundColor: SPORT_ART_COLORS[name] }}>
               <span className="sport-ghost-num" aria-hidden="true">{`0${selectedSport + 1}`}</span>
-              <img src={img} alt="" />
+              <img src={img} srcSet={`${img.replace(".webp", "-small.webp")} 400w, ${img} 800w`} sizes="(max-width: 700px) 140px, 420px" width={800} height={800} alt="" />
             </div>
             <div className="sport-dialog-info">
               <p className="sports-temp-eyebrow"><span aria-hidden="true">&#10022;</span> Sport 0{selectedSport + 1} / 08</p>
