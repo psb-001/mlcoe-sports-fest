@@ -101,7 +101,7 @@
    axis as the "The lineup / 01" line, right-aligned to the heading row */
 .sports-heading { align-items: flex-start; }
 .sports-heading-crest {
-  height: 64px; width: auto; display: block;
+  height: 104px; width: auto; display: block;
   filter: drop-shadow(0 6px 14px rgb(16 24 40 / .28));
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -424,7 +424,7 @@ button.sports-temp-btn { cursor: pointer; }
 @media (max-width: 800px) {
   .sports-section .section-heading.sports-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   .sports-heading-side { margin-top: 0; }
-  .sports-heading-crest { height: 52px; }
+  .sports-heading-crest { height: 80px; }
 }
 @media (max-width: 600px) {
   .landing-hero { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
