@@ -422,6 +422,7 @@ button.sports-temp-btn { cursor: pointer; }
 .hero-content img, .hero-sport-img { max-width: 100%; }
 @media (max-width: 800px) {
   .landing-nav { padding-top: max(20px, env(safe-area-inset-top)); padding-left: max(5%, env(safe-area-inset-left)); padding-right: max(5%, env(safe-area-inset-right)); }
+  .hero-sport-img { filter: none; }
   .pos-7 { left: -2%; right: auto; top: 12%; bottom: auto; width: min(29vw, 155px); transform: rotate(-9deg); }
   .pos-8 { right: 4%; left: auto; top: 16%; bottom: auto; width: min(27vw, 145px); transform: rotate(8deg); }
   .pos-1 { left: 5%; right: auto; top: 28%; bottom: auto; width: min(29vw, 150px); transform: rotate(7deg); }

@@ -465,6 +465,7 @@ function createShaderSky(canvas, initial = {}) {
   };
   const shown = () => onScreen && document.visibilityState !== "hidden";
   const moving = () => shown() && !reduce && !options.paused;
+  const mobileMedia = window.matchMedia("(max-width: 800px) and (pointer: coarse)");
   function wake() {
     if (raf || destroyed || lost) return;
     last = performance.now();
@@ -477,7 +478,8 @@ function createShaderSky(canvas, initial = {}) {
     const w = parent.clientWidth;
     const h = parent.clientHeight;
     if (w <= 0 || h <= 0) return false;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Clouds are soft by design: fewer pixels keep touch devices responsive.
+    const dpr = Math.min(window.devicePixelRatio || 1, mobileMedia.matches ? 0.75 : 2);
     pixelScale = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h)));
     const width = Math.max(1, Math.floor(w * pixelScale));
     const height = Math.max(1, Math.floor(h * pixelScale));
@@ -524,6 +526,11 @@ function createShaderSky(canvas, initial = {}) {
   const tick = (now) => {
     raf = 0;
     if (destroyed || lost) return;
+    // The slow cloud movement remains smooth at 30fps and uses less GPU on phones.
+    if (moving() && mobileMedia.matches && now - last < 1000 / 30) {
+      raf = requestAnimationFrame(tick);
+      return;
+    }
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1e3));
     last = now;
     const live = moving();
