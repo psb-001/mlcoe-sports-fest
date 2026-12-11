@@ -10,6 +10,12 @@
    classes below and turned their ink labels white-on-white. Footer links
    get an explicit colour instead. */
 .sportpage .landing-footer a { color: var(--canary); }
+/* Sport-specific status strip sits just above the shared SiteFooter. */
+.sportpage-tbc {
+  margin: 0; padding: 16px 20px; background: var(--bone); color: var(--ink);
+  text-align: center; font: 700 13px var(--font-display);
+  letter-spacing: .08em; text-transform: uppercase;
+}
 
 /* ---------- intro sequence (full-screen curtain, then details) ---------- */
 .sportpage-intro {

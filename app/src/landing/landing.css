@@ -405,3 +405,26 @@ button.sports-temp-btn { cursor: pointer; }
   .sports-star { animation: none; }
   .sport-card-inner, .sport-art img, .sport-corner-star, .sports-temp-card, .sports-temp-btn, .sport-dialog-close { transition: none; }
 }
+
+/* Keep hero controls clear on compact screens. */
+.nav-dock a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.motion-toggle { min-width: 44px; min-height: 44px; z-index: 3; }
+.scroll-cue { z-index: 3; min-height: 44px; justify-content: center; }
+.hero-content img, .hero-sport-img { max-width: 100%; }
+@media (max-width: 800px) {
+  .landing-nav { padding-top: max(20px, env(safe-area-inset-top)); padding-left: max(5%, env(safe-area-inset-left)); padding-right: max(5%, env(safe-area-inset-right)); }
+  .pos-7 { left: -2%; right: auto; top: 12%; bottom: auto; width: min(29vw, 155px); transform: rotate(-9deg); }
+  .pos-8 { right: 4%; left: auto; top: 16%; bottom: auto; width: min(27vw, 145px); transform: rotate(8deg); }
+  .pos-1 { left: 5%; right: auto; top: 28%; bottom: auto; width: min(29vw, 150px); transform: rotate(7deg); }
+  .pos-2 { right: -3%; left: auto; top: 34%; bottom: auto; width: min(28vw, 145px); transform: rotate(-8deg); }
+  .pos-3 { left: 1%; right: auto; top: 60%; bottom: auto; width: min(24vw, 150px); transform: rotate(-7deg); }
+  .pos-4 { right: 1%; left: auto; top: 58%; bottom: auto; width: min(23vw, 140px); transform: rotate(9deg); }
+  .pos-5 { left: 3%; right: auto; top: auto; bottom: 8%; width: min(39vw, 190px); transform: rotate(-5deg); }
+  .pos-6 { right: 2%; left: auto; top: auto; bottom: 10%; width: min(37vw, 180px); transform: rotate(6deg); }
+}
+@media (max-width: 600px) {
+  .landing-hero { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .nav-dock a { padding-inline: clamp(8px, 2.5vw, 12px); font-size: clamp(12px, 3.3vw, 13px); }
+  .hero-logo-img { width: min(60vw, 400px); }
+  .motion-toggle { right: max(4%, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); }
+}

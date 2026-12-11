@@ -1,0 +1,103 @@
+/* Shared sign-off footer (landing + sport pages). FULL-SCREEN section
+   (100svh) in the same sky gradient as the "Pick your battleground"
+   sports section, canary top border echoing the marquee, brand row +
+   link groups up top, giant bottom-cropped MLCOE SPORTS wordmark
+   anchored to the horizon as the poster close.
+   Crop is an explicit clipped wrapper (height in em), not negative
+   margins, so it holds across font rendering and viewport sizes. */
+.site-footer {
+  background-color: var(--sky-mid);
+  background-image: linear-gradient(180deg, var(--sky-zenith) 0%, #2f7fc4 30%, var(--sky-mid) 62%, var(--sky-horizon) 100%);
+  color: var(--bone);
+  border-top: 3px solid var(--canary);
+  overflow: hidden;
+  min-height: 100svh;
+  display: flex; flex-direction: column;
+}
+.site-footer-inner { max-width: 1400px; width: 100%; margin: auto; padding: 40px 6% 6px; flex: 1; display: flex; flex-direction: column; }
+.site-footer-top {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 28px 48px; flex-wrap: wrap;
+}
+.site-footer-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.site-footer-brand img { height: 48px; width: auto; display: block; flex: none; }
+.site-footer-brand span {
+  font: 800 19px/1.1 var(--font-display); letter-spacing: -.02em; color: var(--bone);
+}
+.site-footer-brand em { font-family: var(--font-accent); font-style: italic; font-weight: 700; color: var(--canary); }
+.site-footer-nav { display: flex; gap: 48px; flex-wrap: wrap; }
+.sf-group h3 {
+  margin: 0 0 2px; font-size: 11px; font-weight: 800; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--canary);
+}
+.sf-group a {
+  display: flex; align-items: center; min-height: 44px;
+  color: var(--bone); text-decoration: none; font-size: 15px; font-weight: 600;
+}
+.sf-group a:hover { color: var(--canary); }
+.sf-sports {
+  display: flex; flex-wrap: wrap; gap: 2px 22px;
+  margin-top: 14px; padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / .28);
+}
+.sf-sports a {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--bone); text-decoration: none; font-size: 14px; font-weight: 600;
+}
+.sf-sports a:hover { color: var(--canary); }
+.sf-middle { margin: auto 0; text-align: center; padding: 30px 0 14px; }
+.sf-athletes {
+  display: flex; justify-content: center; align-items: flex-end; flex-wrap: wrap;
+  gap: clamp(4px, 1.4vw, 18px);
+}
+.sf-athletes img {
+  height: clamp(62px, 9vw, 118px); width: auto; display: block;
+  filter: drop-shadow(0 10px 18px rgb(16 24 40 / .30));
+}
+.sf-athletes img:nth-child(1) { transform: rotate(-5deg) translateY(4px); }
+.sf-athletes img:nth-child(2) { transform: rotate(3deg); }
+.sf-athletes img:nth-child(3) { transform: rotate(-3deg) translateY(8px); }
+.sf-athletes img:nth-child(4) { transform: rotate(5deg) translateY(2px); }
+.sf-athletes img:nth-child(5) { transform: rotate(-4deg) translateY(6px); }
+.sf-athletes img:nth-child(6) { transform: rotate(3deg); }
+.sf-athletes img:nth-child(7) { transform: rotate(-5deg) translateY(3px); }
+.sf-athletes img:nth-child(8) { transform: rotate(4deg) translateY(7px); }
+.sf-middle-line {
+  margin: 22px 0 0; font-family: var(--font-accent); font-style: italic; font-weight: 700;
+  font-size: clamp(28px, 4.4vw, 54px); line-height: 1.05; color: #fff;
+  text-shadow: 0 2px 18px rgb(16 24 40 / .35);
+}
+.sf-middle-line em { font-style: italic; color: var(--canary); }
+.sf-signoff {
+  display: flex; justify-content: flex-end; align-items: baseline;
+  gap: 8px 24px; flex-wrap: wrap; margin-top: 6px; padding-top: 10px;
+}
+.sf-top {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: #fff; font-size: 12px; font-weight: 700; text-decoration: none;
+  text-shadow: 0 1px 8px rgb(16 24 40 / .35);
+}
+.sf-top:hover { color: var(--canary); text-decoration: underline; }
+.sf-italic {
+  margin: 0; font-family: var(--font-accent); font-style: italic; font-weight: 700;
+  font-size: clamp(20px, 2.4vw, 26px); color: var(--canary);
+}
+.sf-wordmark-wrap {
+  height: .68em; overflow: hidden;
+  font-size: clamp(44px, 14vw, 210px);
+  margin-top: 8px;
+}
+.sf-wordmark {
+  font-family: var(--font-display); font-weight: 800; line-height: .82;
+  letter-spacing: -.03em; text-align: center; white-space: nowrap; color: var(--ink);
+}
+.site-footer a:focus-visible, .site-footer-brand span:focus-visible {
+  outline: 3px solid var(--canary); outline-offset: 3px; border-radius: 4px;
+}
+@media (max-width: 600px) {
+  .site-footer-inner { padding: 32px 6% 4px; }
+  .site-footer-top { gap: 18px; }
+  .site-footer-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8vw; width: 100%; }
+  .sf-signoff { justify-content: flex-start; }
+  .sf-italic { order: -1; width: 100%; }
+}
