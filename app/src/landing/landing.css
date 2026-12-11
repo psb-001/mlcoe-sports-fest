@@ -296,7 +296,7 @@ button.sports-temp-btn { cursor: pointer; }
 .sport-dialog::backdrop { background: rgb(20 18 24 / .62); backdrop-filter: blur(6px); }
 .sport-dialog-card {
   position: relative; display: grid; grid-template-columns: 1.05fr .95fr;
-  max-height: min(90dvh, 780px); overflow: hidden;
+  max-height: min(90dvh, 780px); overflow: hidden; overscroll-behavior: contain;
   background: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px;
   box-shadow: 10px 10px 0 var(--ink);
 }
@@ -354,12 +354,21 @@ button.sports-temp-btn { cursor: pointer; }
 }
 @keyframes sportDialogPop { from { transform: scale(.95) translateY(12px); opacity: 0; } }
 @media (max-width: 700px) {
-  .sport-dialog { width: calc(100% - 24px); }
+  .sport-dialog { width: calc(100% - 24px); max-height: 92dvh; overflow: visible; }
   .sport-dialog-card { grid-template-columns: 1fr; max-height: 92dvh; overflow-y: auto; }
-  .sport-dialog-art { border-right: 0; border-bottom: 2.5px solid var(--ink); min-height: 0; padding: 30px 20px 18px; }
-  .sport-dialog-art img { width: 62%; max-width: 240px; }
-  .sport-dialog-info { overflow: visible; }
-  .sport-dialog-actions .sports-temp-btn { flex: 1 1 100%; }
+  .sport-dialog-art { border-right: 0; border-bottom: 2.5px solid var(--ink); min-height: 0; padding: 10px 20px; }
+  .sport-dialog-art img { width: auto; height: clamp(88px, 17dvh, 140px); max-width: 65%; }
+  .sport-dialog-info { overflow: visible; padding: 16px 20px 20px; }
+  .sport-dialog-info h3 { margin-top: 8px; font-size: clamp(26px, 7vw, 34px); }
+  .sport-dialog-tagline { font-size: 19px; margin-top: 3px; }
+  .sport-dialog-facts { margin-top: 12px; }
+  .sport-dialog-facts > div { padding: 6px 0; }
+  .sport-dialog-facts dd { font-size: 14px; line-height: 1.35; }
+  .sport-dialog-actions { gap: 8px; margin-top: 14px; }
+  .sport-dialog-actions .sports-temp-btn { flex: 1 1 auto; justify-content: center; }
+}
+@media (max-width: 700px) and (max-height: 600px) {
+  .sport-dialog-art img { height: 64px; }
 }
 @media (max-width: 600px) {
   .sports-temp-card { gap: 18px; }

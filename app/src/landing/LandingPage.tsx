@@ -105,6 +105,22 @@ export default function LandingPage() {
   const [selectedSport, setSelectedSport] = useState<number | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    if (selectedSport === null) return;
+    const scrollY = window.scrollY;
+    const pathname = window.location.pathname;
+    const body = document.body;
+    const html = document.documentElement;
+    const previousBodyStyle = { position: body.style.position, top: body.style.top, left: body.style.left, right: body.style.right, width: body.style.width };
+    const previousOverflow = html.style.overflow;
+    html.style.overflow = 'hidden';
+    Object.assign(body.style, { position: 'fixed', top: `-${scrollY}px`, left: '0', right: '0', width: '100%' });
+    return () => {
+      Object.assign(body.style, previousBodyStyle);
+      html.style.overflow = previousOverflow;
+      if (window.location.pathname === pathname) window.scrollTo(0, scrollY);
+    };
+  }, [selectedSport]);
+  useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (selectedSport !== null && !dialog.open) dialog.showModal();
