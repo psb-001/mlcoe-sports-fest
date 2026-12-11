@@ -297,7 +297,7 @@ button.sports-temp-btn { cursor: pointer; }
   position: relative; display: grid; grid-template-columns: 1.05fr .95fr;
   max-height: min(90dvh, 780px); overflow: hidden;
   background: var(--paper); border: 2.5px solid var(--ink); border-radius: 22px;
-  box-shadow: 10px 10px 0 var(--canary-deep);
+  box-shadow: 10px 10px 0 var(--ink);
 }
 .sport-dialog-art {
   position: relative; isolation: isolate; overflow: hidden;
