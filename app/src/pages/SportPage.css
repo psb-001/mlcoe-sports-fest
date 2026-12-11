@@ -67,23 +67,20 @@
 }
 .sportpage-topbar {
   position: relative; z-index: 3;
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
 }
-.sportpage-back, .sportpage-login {
+.sportpage-college-logo {
+  height: clamp(96px, 9vw, 132px); width: auto;
+  filter: drop-shadow(3px 3px 0 rgb(28 28 30 / .3));
+}
+.sportpage-login {
   display: inline-flex; align-items: center; gap: .45em; min-height: 44px;
   padding: .55rem 1.15rem; border-radius: 999px;
   font: 800 13px var(--font-display); letter-spacing: .08em; text-transform: uppercase;
   text-decoration: none;
-  transition: translate .18s ease, box-shadow .18s ease, background-color .18s ease;
-}
-.sportpage-back {
-  color: var(--ink); background: var(--paper);
-  border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); transform: rotate(-2deg);
-}
-.sportpage-back:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ink); }
-.sportpage-login {
   color: var(--ink); background: var(--canary);
   border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); transform: rotate(1.5deg);
+  transition: translate .18s ease, box-shadow .18s ease, background-color .18s ease;
 }
 .sportpage-login:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ink); }
 
@@ -135,15 +132,37 @@
 .sportpage-ring {
   position: absolute; border-radius: 50%; pointer-events: none;
 }
-.sportpage-ring--outer {
-  width: min(92%, 560px); aspect-ratio: 1;
-  border: 3px dashed rgb(255 255 255 / .55);
+.sportpage-orbit-text {
+  position: absolute; pointer-events: none;
+  width: min(96%, 600px); aspect-ratio: 1;
+  filter: drop-shadow(2px 2px 0 rgb(28 28 30 / .3));
+}
+.sportpage-orbit-text text {
+  font: 800 12.5px var(--font-display); letter-spacing: .14em; fill: var(--white);
 }
 .sportpage-ring--inner {
   width: min(74%, 440px); aspect-ratio: 1;
   background: var(--sp-tint);
   border: 3px solid var(--ink);
   box-shadow: 10px 10px 0 var(--ink);
+  overflow: hidden;
+}
+.sportpage-ring--inner::before {
+  content: ""; position: absolute; inset: -45%;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgb(255 255 255 / .4) 0deg 7deg, transparent 7deg 14deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 72%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 72%);
+}
+.sportpage-ring--inner::after {
+  content: ""; position: absolute; inset: 0;
+  background-image: radial-gradient(rgb(33 24 45 / .13) 1.6px, transparent 1.7px);
+  background-size: 15px 15px;
+}
+.sportpage-disc-num {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font: 800 clamp(120px, 16vw, 200px)/1 var(--font-display);
+  color: transparent; -webkit-text-stroke: 3px rgb(33 24 45 / .16);
+  user-select: none;
 }
 .sportpage-img {
   position: relative; z-index: 1; width: min(88%, 480px); height: auto;
@@ -298,7 +317,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .sportpage-burst { animation: sportpageBurstSpin 60s linear infinite; }
   .sportpage-intro-burst { animation: sportpageBurstSpin 30s linear infinite; }
-  .sportpage-ring--outer { animation: sportpageRingSpin 40s linear infinite; }
+  .sportpage-orbit-text { animation: sportpageRingSpin 44s linear infinite; }
+  .sportpage-ring--inner::before { animation: sportpageBurstSpin 40s linear infinite; }
   .sportpage-img { animation: sportpageFloaty 4.6s ease-in-out infinite alternate; }
   .sportpage-star-badge { animation: sportpageBadgeBob 3.4s ease-in-out infinite alternate; }
   .sportpage-marquee-track { animation: sportpageTicker 22s linear infinite; }
@@ -310,8 +330,7 @@
 @keyframes sportpageTicker { to { transform: translateX(-50%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .sportpage-rule, .sportpage-btn,
-  .sportpage-back, .sportpage-login { transition: none; }
+  .sportpage-rule, .sportpage-btn, .sportpage-login { transition: none; }
 }
 
 /* ---------- responsive ---------- */

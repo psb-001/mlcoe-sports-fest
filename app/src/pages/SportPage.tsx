@@ -178,7 +178,7 @@ export default function SportPage() {
       <section className="sportpage-hero" style={{ '--sp-tint': meta.color } as React.CSSProperties}>
         <div className="sportpage-burst" aria-hidden="true" />
         <div className="sportpage-topbar">
-          <Link className="sportpage-back" to="/#sports"><span aria-hidden="true">&larr;</span> All sports</Link>
+          <img className="sportpage-college-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" />
           <Link className="sportpage-login" to={`/login?next=${encodeURIComponent(`/app?sport=${meta.name}`)}`}>Log in <span aria-hidden="true">&#8599;</span></Link>
         </div>
         <div className="sportpage-hero-grid">
@@ -192,13 +192,16 @@ export default function SportPage() {
               {formats.filter(f => f.label.replace(`${meta.name} · `, '').toLowerCase() !== meta.detail.toLowerCase()).map(f => <li key={f.code} className="chip">{f.label.replace(`${meta.name} · `, '')}</li>)}
             </ul>
             <div className="sportpage-hero-cta sportpage-stagger">
-              <Link className="sportpage-btn sportpage-btn--primary" to={`/login?next=${encodeURIComponent(`/app?sport=${meta.name}`)}`}>Log in <span aria-hidden="true">&rarr;</span></Link>
+              <Link className="sportpage-btn sportpage-btn--primary" to="/#sports"><span aria-hidden="true">&larr;</span> All sports</Link>
               <a className="sportpage-btn sportpage-btn--ghost" href="#live">See live score <span aria-hidden="true">&darr;</span></a>
             </div>
           </div>
           <div className="sportpage-artwrap" aria-hidden="true">
-            <span className="sportpage-ring sportpage-ring--outer" />
-            <span className="sportpage-ring sportpage-ring--inner" />
+            <svg className="sportpage-orbit-text" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+              <defs><path id="sport-orbit-circle" d="M100,100 m-84,0 a84,84 0 1,1 168,0 a84,84 0 1,1 -168,0" /></defs>
+              <text textLength={524} lengthAdjust="spacingAndGlyphs"><textPath href="#sport-orbit-circle">LEAVE IT ALL ON THE FIELD ★ EVERY MATCH MATTERS ★ LEAVE IT ALL ON THE FIELD ★ EVERY MATCH MATTERS ★ </textPath></text>
+            </svg>
+            <span className="sportpage-ring sportpage-ring--inner"><span className="sportpage-disc-num" aria-hidden="true">{String(Object.keys(SPORT_META).indexOf(slug) + 1).padStart(2, '0')}</span></span>
             <img className="sportpage-img" src={meta.img} alt="" style={{ rotate: `${meta.rot}deg` }} />
             <span className="sportpage-star-badge">&#10022;</span>
           </div>
