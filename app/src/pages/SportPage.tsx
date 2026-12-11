@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SPORT_FORMATS, TEAMS, byId, fmtOf } from '../data/mock';
 import { fixtureStatusLabel, fixturesForSport, formatFixtureDate, loadFixtures, teamName } from '../data/fixtures';
+import SiteFooter from '../components/SiteFooter';
 import '../landing/landing.css';
 import './SportPage.css';
 
@@ -158,7 +159,7 @@ export default function SportPage() {
   const ticker = `${meta.name} ★ ${meta.tagline} ★ `.repeat(4);
 
   return (
-    <div ref={root} className="sportpage">
+    <div ref={root} id="top" className="sportpage">
       {/* Intro sequence: sport burst + athlete swing-in + name slam, then
           the curtain lifts to reveal the page. Click anywhere to skip. */}
       {!introGone && (
@@ -324,11 +325,8 @@ export default function SportPage() {
         </section>
       </main>
 
-      <footer className="landing-footer">
-        <span>MLCOE Sports Fest</span>
-        <span>{meta.name} &middot; Fixtures, dates &amp; venue TBC</span>
-        <Link to="/#sports">All sports &uarr;</Link>
-      </footer>
+      <p className="sportpage-tbc">{meta.name} &middot; Fixtures, dates &amp; venue TBC</p>
+      <SiteFooter />
     </div>
   );
 }
