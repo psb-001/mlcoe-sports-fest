@@ -18,17 +18,6 @@ const SPORT_LINKS: Array<[string, string]> = [
   ["Chess", "/sport/chess"],
 ];
 
-const ATHLETES = [
-  "/sports/football.webp",
-  "/sports/cricket.webp",
-  "/sports/volleyball.webp",
-  "/sports/kabaddi.webp",
-  "/sports/kho-kho.webp",
-  "/sports/badminton.webp",
-  "/sports/table-tennis.webp",
-  "/sports/chess.webp",
-];
-
 export default function SiteFooter() {
   return (
     <footer id="site-footer" className="site-footer">
@@ -57,11 +46,7 @@ export default function SiteFooter() {
           ))}
         </nav>
         <div className="sf-middle" aria-hidden="true">
-          <div className="sf-athletes">
-            {ATHLETES.map((src) => (
-              <img key={src} src={src} alt="" loading="lazy" />
-            ))}
-          </div>
+          <img className="sf-emblem" src="/champions-emblem.webp" alt="" loading="lazy" />
           <p className="sf-middle-line">See you on the <em>ground.</em></p>
         </div>
       </div>
