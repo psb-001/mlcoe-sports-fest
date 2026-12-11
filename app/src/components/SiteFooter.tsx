@@ -23,8 +23,8 @@ export default function SiteFooter() {
     <footer id="site-footer" className="site-footer">
       <div className="site-footer-inner">
         <div className="site-footer-top">
-          <div className="site-footer-brand">
-            <img className="sf-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem - MLCOE Sports Fest" />
+          <img className="sf-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem - MLCOE Sports Fest" />
+          <div className="site-footer-row">
             <div className="sf-socials">
             <a href="#" aria-label="Instagram">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
@@ -37,7 +37,6 @@ export default function SiteFooter() {
             </a>
             <a href="https://mlcoe.mespune.in" target="_blank" rel="noreferrer" aria-label="College website"><Globe aria-hidden="true" /></a>
             </div>
-          </div>
           <nav className="site-footer-nav" aria-label="Footer">
             <div className="sf-group">
               <h3>Explore</h3>
@@ -50,6 +49,7 @@ export default function SiteFooter() {
               <Link to="/login?role=admin">Organiser login</Link>
             </div>
           </nav>
+          </div>
         </div>
         <nav className="sf-sports" aria-label="Sports">
           {SPORT_LINKS.map(([name, to]) => (
