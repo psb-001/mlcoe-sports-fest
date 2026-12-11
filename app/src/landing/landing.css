@@ -97,11 +97,12 @@
 .sports-cloud--one { top: 36%; left: -70px; }
 .sports-cloud--two { bottom: 16%; right: -60px; width: 280px; opacity: .85; }
 
-/* college crest sits inline in the "The lineup / 01" kicker line */
-.sports-heading .sports-kicker { display: flex; align-items: center; gap: 10px; }
-.sports-kicker-logo {
-  height: 42px; width: auto; display: block; flex: none;
-  filter: drop-shadow(0 4px 10px rgb(16 24 40 / .25));
+/* college crest outside the kicker pill, on the same horizontal
+   axis as the "The lineup / 01" line, right-aligned to the heading row */
+.sports-heading { align-items: flex-start; }
+.sports-heading-crest {
+  height: 64px; width: auto; display: block;
+  filter: drop-shadow(0 6px 14px rgb(16 24 40 / .28));
 }
 @media (prefers-reduced-motion: no-preference) {
   .sports-cloud { animation: sportsDrift 9s ease-in-out infinite alternate; }
@@ -419,6 +420,11 @@ button.sports-temp-btn { cursor: pointer; }
   .pos-4 { right: 1%; left: auto; top: 58%; bottom: auto; width: min(23vw, 140px); transform: rotate(9deg); }
   .pos-5 { left: 3%; right: auto; top: auto; bottom: 8%; width: min(39vw, 190px); transform: rotate(-5deg); }
   .pos-6 { right: 2%; left: auto; top: auto; bottom: 10%; width: min(37vw, 180px); transform: rotate(6deg); }
+}
+@media (max-width: 800px) {
+  .sports-section .section-heading.sports-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .sports-heading-side { margin-top: 0; }
+  .sports-heading-crest { height: 52px; }
 }
 @media (max-width: 600px) {
   .landing-hero { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
