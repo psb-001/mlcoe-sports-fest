@@ -100,6 +100,7 @@
 /* college crest outside the kicker pill, on the same horizontal
    axis as the "The lineup / 01" line, right-aligned to the heading row */
 .sports-heading { align-items: flex-start; }
+.sports-heading-side { margin-top: -34px; }
 .sports-heading-crest {
   height: 104px; width: auto; display: block;
   filter: drop-shadow(0 6px 14px rgb(16 24 40 / .28));
@@ -423,7 +424,7 @@ button.sports-temp-btn { cursor: pointer; }
 }
 @media (max-width: 800px) {
   .sports-section .section-heading.sports-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-  .sports-heading-side { margin-top: 0; }
+  .sports-heading-side { margin-top: -22px; }
   .sports-heading-crest { height: 80px; }
 }
 @media (max-width: 600px) {
