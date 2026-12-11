@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
+import { Globe } from "lucide-react";
 import "./SiteFooter.css";
 
 /* Shared sign-off footer for the public pages (landing + sport pages).
    Structure (top to bottom): brand row, Explore/Access link groups,
    one wrapping Sports row, italic sign-off + micro-bar, then the giant
    bottom-cropped MLCOE SPORTS wordmark (Baseten-style poster close).
-   The wordmark is an aria-hidden duplicate — the accessible brand name
-   is the text beside the crest above it. */
+   The wordmark is an aria-hidden decorative duplicate. */
 const SPORT_LINKS: Array<[string, string]> = [
   ["Football", "/sport/football"],
   ["Cricket", "/sport/cricket"],
@@ -24,7 +24,19 @@ export default function SiteFooter() {
       <div className="site-footer-inner">
         <div className="site-footer-top">
           <div className="site-footer-brand">
-            <img src="/mes-logo.webp" alt="Maharashtra Education Society emblem - MLCOE Sports Fest" />
+            <img className="sf-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem - MLCOE Sports Fest" />
+            <div className="sf-socials">
+            <a href="#" aria-label="Instagram">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+            </a>
+            <a href="#" aria-label="Facebook">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-8h2.8l.4-3h-3.2V8.1c0-.9.3-1.6 1.6-1.6H17V3.8c-.4-.1-1.3-.2-2.4-.2-2.4 0-4.1 1.5-4.1 4.2V10H8v3h2.5v8h3Z" /></svg>
+            </a>
+            <a href="#" aria-label="YouTube">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.3 7.1a2.7 2.7 0 0 0-1.9-1.9C17.7 4.8 12 4.8 12 4.8s-5.7 0-7.4.4a2.7 2.7 0 0 0-1.9 1.9A28 28 0 0 0 2.3 12c0 1.6.1 3.3.4 4.9a2.7 2.7 0 0 0 1.9 1.9c1.7.4 7.4.4 7.4.4s5.7 0 7.4-.4a2.7 2.7 0 0 0 1.9-1.9c.3-1.6.4-3.3.4-4.9s-.1-3.3-.4-4.9ZM10 15.3V8.7l5.7 3.3-5.7 3.3Z" /></svg>
+            </a>
+            <a href="https://mlcoe.mespune.in" target="_blank" rel="noreferrer" aria-label="College website"><Globe aria-hidden="true" /></a>
+            </div>
           </div>
           <nav className="site-footer-nav" aria-label="Footer">
             <div className="sf-group">
