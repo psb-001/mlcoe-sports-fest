@@ -29,7 +29,7 @@ export default function LandingPage() {
       media.add('(prefers-reduced-motion: no-preference)', () => {
         const timeline = gsap.timeline({ defaults: { ease: 'power3.out' } });
         entrance.current = timeline;
-        timeline.from('.hero-logo-img', { y: 35, opacity: 0, scale: .96, duration: .9, ease: 'back.out(1.4)' }).from('.hero-sport-img', { y: 28, opacity: 0, stagger: .08, duration: .8, ease: 'back.out(1.4)' }, '-=.9');
+        timeline.from('.hero-college-logo', { y: -16, opacity: 0, duration: .6 }).from('.hero-logo-img', { y: 35, opacity: 0, scale: .96, duration: .9, ease: 'back.out(1.4)' }, '-=.35').from('.hero-sport-img', { y: 28, opacity: 0, stagger: .08, duration: .8, ease: 'back.out(1.4)' }, '-=.9');
         gsap.utils.toArray<HTMLElement>('.reveal-section').forEach(section => {
           const heading = section.querySelector('.section-heading');
           const items = section.querySelectorAll('.reveal-item');
@@ -54,8 +54,8 @@ export default function LandingPage() {
   return <div ref={root} className={`landing ${paused ? 'paused' : ''}`}>
     <section className="landing-hero" aria-labelledby="hero-title">
       <ShaderSkyCanvas paused={paused}/>
-      <nav className="landing-nav" aria-label="Main navigation"><a className="landing-brand" href="#top" aria-label="MLCOE Sports Fest home"><img className="brand-logo" src="/mes-logo.png" alt="Maharashtra Education Society emblem" /><b>MLCOE<br/>SPORTS FEST</b></a><div className="nav-links"><a href="#sports">Sports</a><a href="#how">How it works</a></div><Link className="pill pill-dark nav-login" to="/login">Student Login <span aria-hidden="true">↗</span></Link></nav>
-      <div id="top" className="hero-content"><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.png" alt="MLCOE Sports" /></div>
+      <nav className="landing-nav" aria-label="Main navigation"><div className="nav-dock"><a href="#sports">Sports</a><a href="#how">How it works</a><Link className="nav-dock-login" to="/login">Student Login <span aria-hidden="true">↗</span></Link></div></nav>
+      <div id="top" className="hero-content"><img className="hero-college-logo" src="/mes-logo.png" alt="Maharashtra Education Society emblem" /><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.png" alt="MLCOE Sports" /></div>
       <div className="sticker-set">{[['/sports/football.png', 'Football player illustration', 'pos-1'], ['/sports/cricket.png', 'Cricket player illustration', 'pos-2'], ['/sports/kabaddi.png', 'Kabaddi players illustration', 'pos-3'], ['/sports/volleyball.png', 'Volleyball player illustration', 'pos-4'], ['/sports/kho-kho.png', 'Kho-Kho players illustration', 'pos-5'], ['/sports/badminton.png', 'Badminton players illustration', 'pos-6'], ['/sports/table-tennis.png', 'Table tennis players illustration', 'pos-7'], ['/sports/chess.png', 'Chess illustration', 'pos-8']].map(([src, alt, cls]) => <img key={cls} src={src} alt={alt} className={`hero-sport-img ${cls}`} />)}</div>
       <a className="scroll-cue" href="#sports">SCROLL TO EXPLORE <span>↓</span></a><button className="motion-toggle" type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play motion' : 'Pause motion'} aria-pressed={paused}>{paused ? '▶' : 'Ⅱ'}<span>{paused ? 'Play' : 'Pause'} motion</span></button>
     </section>
