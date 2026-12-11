@@ -130,8 +130,8 @@ export default function LandingPage() {
     <section className="landing-hero" aria-labelledby="hero-title">
       <ShaderSkyCanvas paused={paused}/>
       <nav className="landing-nav" aria-label="Main navigation"><div className="nav-dock"><a href="#sports">Sports</a><Link className="nav-dock-login" to="/login">Login <span aria-hidden="true">↗</span></Link></div></nav>
-      <div id="top" className="hero-content"><Link to="/#top" aria-label="Go to home"><img className="hero-college-logo" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.webp" alt="MLCOE Sports" /></div>
-      <div className="sticker-set">{[['/sports/football.webp', 'Football player illustration', 'pos-1'], ['/sports/cricket.webp', 'Cricket player illustration', 'pos-2'], ['/sports/kabaddi.webp', 'Kabaddi players illustration', 'pos-3'], ['/sports/volleyball.webp', 'Volleyball player illustration', 'pos-4'], ['/sports/kho-kho.webp', 'Kho-Kho players illustration', 'pos-5'], ['/sports/badminton.webp', 'Badminton players illustration', 'pos-6'], ['/sports/table-tennis.webp', 'Table tennis players illustration', 'pos-7'], ['/sports/chess.webp', 'Chess illustration', 'pos-8']].map(([src, alt, cls]) => <img key={cls} src={src} alt={alt} className={`hero-sport-img ${cls}`} />)}</div>
+      <div id="top" className="hero-content"><Link to="/#top" aria-label="Go to home"><img className="hero-college-logo" src="/mes-logo.webp" srcSet="/mes-logo-small.webp 256w, /mes-logo.webp 512w" sizes="(max-width: 600px) 96px, 170px" fetchPriority="high" alt="Maharashtra Education Society emblem" /></Link><h1 id="hero-title" className="visually-hidden">MLCOE Sports</h1><img className="hero-logo-img" src="/mlcoe-sports-sticker.webp" srcSet="/mlcoe-sports-sticker-small.webp 700w, /mlcoe-sports-sticker.webp 1400w" sizes="(max-width: 600px) 60vw, (max-width: 913px) 420px, 46vw" fetchPriority="high" alt="MLCOE Sports" /></div>
+      <div className="sticker-set">{[['/sports/football.webp', 'Football player illustration', 'pos-1'], ['/sports/cricket.webp', 'Cricket player illustration', 'pos-2'], ['/sports/kabaddi.webp', 'Kabaddi players illustration', 'pos-3'], ['/sports/volleyball.webp', 'Volleyball player illustration', 'pos-4'], ['/sports/kho-kho.webp', 'Kho-Kho players illustration', 'pos-5'], ['/sports/badminton.webp', 'Badminton players illustration', 'pos-6'], ['/sports/table-tennis.webp', 'Table tennis players illustration', 'pos-7'], ['/sports/chess.webp', 'Chess illustration', 'pos-8']].map(([src, alt, cls]) => <img key={cls} src={src} srcSet={`${src.replace(".webp", "-small.webp")} 400w, ${src} 800w`} sizes="(max-width: 600px) 39vw, 215px" decoding="async" alt={alt} className={`hero-sport-img ${cls}`} />)}</div>
       <a className="scroll-cue" href="#sports">SCROLL TO EXPLORE <span>↓</span></a><button className="motion-toggle" type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play motion' : 'Pause motion'}>{paused ? '▶' : 'Ⅱ'}<span>{paused ? 'Play' : 'Pause'} motion</span></button>
     </section>
     <div className="marquee">
@@ -166,7 +166,7 @@ export default function LandingPage() {
                     <span className="sport-num-chip" aria-hidden="true">{`0${i + 1}`}</span>
                     <span className="sport-ghost-num" aria-hidden="true">{`0${i + 1}`}</span>
                     <span className="sport-corner-star" aria-hidden="true">&#10022;</span>
-                    <img src={img} alt={`${name} illustration`} loading="lazy" />
+                    <img src={img} srcSet={`${img.replace(".webp", "-small.webp")} 400w, ${img} 800w`} sizes="(max-width: 800px) 44vw, 300px" alt={`${name} illustration`} loading="lazy" decoding="async" />
                   </div>
                   <div className="sport-info">
                     <h3>{name}</h3>
