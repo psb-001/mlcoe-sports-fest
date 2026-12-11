@@ -21,9 +21,9 @@ const SPORT_LINKS: Array<[string, string]> = [
 export default function SiteFooter() {
   return (
     <footer id="site-footer" className="site-footer">
+      <img className="sf-crest-corner" src="/mes-logo.webp" alt="Maharashtra Education Society emblem - MLCOE Sports Fest" />
       <div className="site-footer-inner">
         <div className="site-footer-top">
-          <img className="sf-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem - MLCOE Sports Fest" />
           <div className="site-footer-row">
             <div className="sf-socials">
             <a href="#" aria-label="Instagram">
