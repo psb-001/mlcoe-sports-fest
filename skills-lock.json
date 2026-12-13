@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "convex": {
+      "commit": "13849038a4d674250dceac448da2ae1a846d4d28",
+      "computedHash": "ea1f78a79a0f605ceb14059fc3ef61fafbc524a24325808ac3abb9381ee27c89",
+      "skillPath": "skills/convex/SKILL.md",
+      "source": "convex/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

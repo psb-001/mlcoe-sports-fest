@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useQuery } from 'convex/react';
+import { api } from '../../convex/_generated/api';
 import { SPORT_FORMATS } from '../data/mock';
-import { fixturesForSport, formatFixtureDate, loadFixtures, teamName } from '../data/fixtures';
+import { formatFixtureDate } from '../data/fixtures';
 import SiteFooter from '../components/SiteFooter';
 import '../landing/landing.css';
 import './SportPage.css';
@@ -89,7 +91,7 @@ export default function SportPage() {
     if (!reduceMotion) setIntroGone(false);
   }
   const introTlRef = useRef<gsap.core.Timeline | null>(null);
-  const [allFixtures] = useState(loadFixtures);
+  const fixturesData = useQuery(api.fixtures.listPublicBySport, { sport: meta?.name ?? '' });
 
   useEffect(() => {
     if (!meta) return;
@@ -148,7 +150,7 @@ export default function SportPage() {
   if (!meta) return <Navigate to="/" replace />;
 
   const formats = SPORT_FORMATS.filter(f => f.sport === meta.name);
-  const sportFixtures = fixturesForSport(allFixtures, meta.name);
+  const sportFixtures = fixturesData ?? [];
   const liveFixtures = sportFixtures.filter((f) => f.status === 'live');
   const recentFixtures = sportFixtures.filter((f) => f.status === 'completed');
   const upcomingFixtures = sportFixtures.filter((f) => f.status === 'scheduled');
@@ -245,15 +247,15 @@ export default function SportPage() {
             {liveFixtures.length > 0 ? (
               <div className="sportpage-live-list">
                 {liveFixtures.map((fx) => (
-                  <article className="sportpage-live-card reveal-item" key={fx.id}>
+                  <article className="sportpage-live-card reveal-item" key={fx._id}>
                     <div className="sportpage-live-top">
                       <span className="sportpage-live-pill"><span className="sportpage-live-dot" aria-hidden="true" /> LIVE &middot; {fx.stage}</span>
                       <span className="sportpage-live-venue">{formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}</span>
                     </div>
                     <div className="sportpage-live-score">
-                      <span className="sportpage-live-team">{teamName(fx.teamAId)}</span>
+                      <span className="sportpage-live-team">{fx.teamAName}</span>
                       <span className="sportpage-live-nums">{fx.scoreA || '—'}<em>–</em>{fx.scoreB || '—'}</span>
-                      <span className="sportpage-live-team sportpage-live-team--right">{teamName(fx.teamBId)}</span>
+                      <span className="sportpage-live-team sportpage-live-team--right">{fx.teamBName}</span>
                     </div>
                   </article>
                 ))}
@@ -262,7 +264,7 @@ export default function SportPage() {
               <div className="sportpage-empty-state reveal-item">
                 <p className="sportpage-empty-title">No live {meta.name} match right now</p>
                 <p>{nextUp
-                  ? <>Next up: <b>{teamName(nextUp.teamAId)} vs {teamName(nextUp.teamBId)}</b> &middot; {formatFixtureDate(nextUp.date)} &middot; {nextUp.venue || 'Venue TBC'}.</>
+                  ? <>Next up: <b>{nextUp.teamAName} vs {nextUp.teamBName}</b> &middot; {formatFixtureDate(nextUp.date)} &middot; {nextUp.venue || 'Venue TBC'}.</>
                   : 'Fixtures are drawn once teams register — check Upcoming matches below.'}</p>
               </div>
             )}
@@ -284,13 +286,13 @@ export default function SportPage() {
                 {recentFixtures.map((fx) => {
                   const a = Number(fx.scoreA); const b = Number(fx.scoreB);
                   const drawn = !fx.scoreA || !fx.scoreB || Number.isNaN(a) || Number.isNaN(b) || a === b;
-                  const winner = drawn ? null : teamName(a > b ? fx.teamAId : fx.teamBId);
-                  const loser = drawn ? null : teamName(a > b ? fx.teamBId : fx.teamAId);
+                  const winner = drawn ? null : (a > b ? fx.teamAName : fx.teamBName);
+                  const loser = drawn ? null : (a > b ? fx.teamBName : fx.teamAName);
                   return (
-                    <article className="sportpage-result-row reveal-item" key={fx.id}>
+                    <article className="sportpage-result-row reveal-item" key={fx._id}>
                       <span className="sportpage-result-date">{formatFixtureDate(fx.date)}</span>
                       <p className="sportpage-result-teams">
-                        {drawn ? <>{teamName(fx.teamAId)} <em>drew</em> {teamName(fx.teamBId)}</> : <><b>{winner}</b> <em>def.</em> {loser}</>}
+                        {drawn ? <>{fx.teamAName} <em>drew</em> {fx.teamBName}</> : <><b>{winner}</b> <em>def.</em> {loser}</>}
                         <span className="sportpage-result-score">{fx.scoreA || '—'}–{fx.scoreB || '—'}</span>
                       </p>
                       <span className="sportpage-result-venue">{fx.venue || 'Venue TBC'}</span>
@@ -322,9 +324,9 @@ export default function SportPage() {
                 {upcomingFixtures.map((fx) => {
                   const fmt = SPORT_FORMATS.find((f) => f.code === fx.formatCode);
                   return (
-                    <article className="sportpage-upcoming-row reveal-item" key={fx.id}>
+                    <article className="sportpage-upcoming-row reveal-item" key={fx._id}>
                       <span className="pill pill-sport" style={{ background: fmt ? `var(${fmt.tintVar})` : 'var(--bone)' }}>{fx.stage.toUpperCase()}</span>
-                      <p className="sportpage-upcoming-teams">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
+                      <p className="sportpage-upcoming-teams">{fx.teamAName} <em>vs</em> {fx.teamBName}</p>
                       <span className="sportpage-upcoming-meta">{formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}</span>
                     </article>
                   );

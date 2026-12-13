@@ -5,3 +5,5 @@ dist/
 *.log
 app/node_modules/
 app/dist/
+# Student PII (emails/PRNs) — never commit
+student json/

@@ -1,25 +1,35 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { Check, Clock, Pencil, Plus, Trash2 } from "lucide-react";
-import { JOIN_REQUESTS, SPORT_FORMATS, STUDENTS, TEAMS, byId, fmtOf } from "../data/mock";
+import { useMutation, useQuery } from "convex/react";
+import { useAuthActions } from "@convex-dev/auth/react";
+import type { FunctionReturnType } from "convex/server";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import { tintOf } from "../data/mock";
+import { convexErrorMessage, useMe } from "../auth/session";
 import {
-  FIXTURE_STAGES, SPORT_ORDER, fixturesForSport, formatFixtureDate,
-  formatsForSport, loadFixtures, saveFixtures, teamName, teamsForSport,
-  type Fixture, type FixtureStatus,
+  FIXTURE_STAGES,
+  SPORT_ORDER,
+  formatFixtureDate,
+  formatsForSport,
 } from "../data/fixtures";
 import { Avatar } from "../components/ui";
 import "./Dashboard.css"; /* .shell chrome (light sidebar/cards) - admin root is also .shell */
 import "./Admin.css";
 
-const ADMIN = STUDENTS.find((s) => s.role === "admin") ?? STUDENTS[0];
+type FixtureRow = FunctionReturnType<typeof api.fixtures.listAdmin>[number];
+type FixtureStatus = FixtureRow["status"];
+const TEAM_ID_RE = /^[A-Za-z0-9]{20,}$/;
 
 export default function AdminPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const [authed] = useState(() => {
-    try { if (sessionStorage.getItem("mlcoe-admin-auth") === "1") return true; } catch { /* fall through to router state */ }
-    return (location.state as { admin?: boolean } | null)?.admin === true;
-  });
+  const me = useMe();
+  const { signOut } = useAuthActions();
+  const logout = async () => {
+    await signOut();
+    navigate("/login?role=admin");
+  };
   const [adminNav, setAdminNav] = useState("overview");
   const fxFormRef = useRef<HTMLFormElement | null>(null);
 
@@ -48,42 +58,44 @@ export default function AdminPage() {
     return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
   }, []);
 
-  /* ---- registered teams filters ---- */
+  /* ---- registered teams filters (server-side, all branches) ---- */
   const [teamQuery, setTeamQuery] = useState("");
   const [teamSport, setTeamSport] = useState("All");
   const [teamStatus, setTeamStatus] = useState("All");
-  const filteredTeams = useMemo(() => {
-    const q = teamQuery.trim().toLowerCase();
-    const pctOf = (t: (typeof TEAMS)[number]) => t.memberIds.length / Math.max(1, fmtOf(t).squadSize);
-    return TEAMS.filter((t) => {
-      const fmt = fmtOf(t);
-      const full = t.memberIds.length >= fmt.squadSize || t.status === "full";
-      if (teamSport !== "All" && fmt.sport !== teamSport) return false;
-      if (teamStatus === "Full" && !full) return false;
-      if (teamStatus === "Forming" && full) return false;
-      if (q && !`${t.name} ${byId(t.captainId).name} ${t.branch}`.toLowerCase().includes(q)) return false;
-      return true;
-    }).sort((a, b) => pctOf(b) - pctOf(a) || b.memberIds.length - a.memberIds.length || a.name.localeCompare(b.name));
-  }, [teamQuery, teamSport, teamStatus]);
+  const teamsData = useQuery(api.teams.listAdminTeams, {
+    sport: teamSport === "All" ? undefined : teamSport,
+    status: teamStatus === "Full" ? "full" : teamStatus === "Forming" ? "forming" : "all",
+    search: teamQuery.trim() ? teamQuery.trim() : undefined,
+  });
+  const filteredTeams = teamsData?.teams ?? [];
+  const totalTeams = teamsData?.totalTeams ?? 0;
+
+  /* ---- stats ---- */
+  const statsData = useQuery(api.admin.getStats);
 
   /* ---- fixtures manager ---- */
-  const [fixtures, setFixtures] = useState<Fixture[]>(loadFixtures);
-  useEffect(() => { saveFixtures(fixtures); }, [fixtures]);
+  const allFixtures = useQuery(api.fixtures.listAdmin, {});
+  const createFixture = useMutation(api.fixtures.createFixture);
+  const updateFixture = useMutation(api.fixtures.updateFixture);
+  const deleteFixtureMutation = useMutation(api.fixtures.deleteFixture);
   const [fxFilterSport, setFxFilterSport] = useState("All");
-  const visibleFixtures = fxFilterSport === "All" ? fixtures : fixturesForSport(fixtures, fxFilterSport);
+  const fixtures: FixtureRow[] = allFixtures ?? [];
+  const visibleFixtures = fxFilterSport === "All" ? fixtures : fixtures.filter((f) => f.sport === fxFilterSport);
   const [fxSport, setFxSport] = useState("Cricket");
   const [fxFormat, setFxFormat] = useState("cricket");
   const [fxTeamA, setFxTeamA] = useState("");
   const [fxTeamB, setFxTeamB] = useState("");
-  const [fxStage, setFxStage] = useState("League");
+  const [fxStage, setFxStage] = useState<string>("League");
   const [fxDate, setFxDate] = useState("");
   const [fxVenue, setFxVenue] = useState("");
   const [fxStatus, setFxStatus] = useState<FixtureStatus>("scheduled");
   const [fxScoreA, setFxScoreA] = useState("");
   const [fxScoreB, setFxScoreB] = useState("");
   const [fxError, setFxError] = useState("");
+  const [fxSubmitting, setFxSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const fxTeams = teamsForSport(fxSport);
+  const fxPickerTeams = useQuery(api.teams.listAdminTeams, { sport: fxSport });
+  const fxTeams = fxPickerTeams?.teams ?? [];
   const fxFormats = formatsForSport(fxSport);
 
   const pickFxSport = (sport: string) => {
@@ -105,8 +117,8 @@ export default function AdminPage() {
     setFxScoreB("");
     setFxError("");
   };
-  const startEditFx = (fx: Fixture) => {
-    setEditingId(fx.id);
+  const startEditFx = (fx: FixtureRow) => {
+    setEditingId(fx._id);
     setFxSport(fx.sport);
     setFxFormat(fx.formatCode);
     setFxTeamA(fx.teamAId);
@@ -122,39 +134,58 @@ export default function AdminPage() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     fxFormRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   };
-  const submitFx = (e: FormEvent) => {
+  const submitFx = async (e: FormEvent) => {
     e.preventDefault();
     if (!fxTeamA || !fxTeamB) { setFxError("Pick both teams for this fixture."); return; }
     if (fxTeamA === fxTeamB) { setFxError("A team can't play itself - pick two different teams."); return; }
-    const duplicate = fixtures.some((f) =>
-      f.id !== editingId && f.formatCode === fxFormat && f.stage === fxStage &&
-      ((f.teamAId === fxTeamA && f.teamBId === fxTeamB) || (f.teamAId === fxTeamB && f.teamBId === fxTeamA)));
-    if (duplicate) { setFxError("These two teams already have a fixture at this stage - pick a different pairing or stage."); return; }
-    const base: Fixture = {
-      id: editingId ?? `fx-${Date.now()}`,
-      sport: fxSport, formatCode: fxFormat, teamAId: fxTeamA, teamBId: fxTeamB,
-      stage: fxStage, date: fxDate, venue: fxVenue, status: fxStatus,
-      scoreA: fxScoreA, scoreB: fxScoreB,
+    if (!(FIXTURE_STAGES as readonly string[]).includes(fxStage)) {
+      setFxError("Pick a valid stage.");
+      return;
+    }
+    const args = {
+      sport: fxSport,
+      formatCode: fxFormat,
+      teamAId: fxTeamA as Id<"teams">,
+      teamBId: fxTeamB as Id<"teams">,
+      stage: fxStage as FixtureRow["stage"],
+      date: fxDate,
+      venue: fxVenue,
+      status: fxStatus,
+      scoreA: fxScoreA,
+      scoreB: fxScoreB,
     };
-    setFixtures((list) => editingId ? list.map((f) => (f.id === editingId ? base : f)) : [base, ...list]);
-    resetFxForm();
+    setFxError("");
+    setFxSubmitting(true);
+    try {
+      if (editingId) {
+        await updateFixture({ fixtureId: editingId as Id<"fixtures">, ...args });
+      } else {
+        await createFixture(args);
+      }
+      resetFxForm();
+    } catch (err) {
+      setFxError(convexErrorMessage(err));
+    } finally {
+      setFxSubmitting(false);
+    }
   };
-  const deleteFx = (fx: Fixture) => {
-    if (!window.confirm(`Delete fixture "${teamName(fx.teamAId)} vs ${teamName(fx.teamBId)}"?`)) return;
-    setFixtures((list) => list.filter((f) => f.id !== fx.id));
-    if (editingId === fx.id) resetFxForm();
+  const deleteFx = async (fx: FixtureRow) => {
+    if (!window.confirm(`Delete fixture "${fx.teamAName} vs ${fx.teamBName}"?`)) return;
+    setFxError("");
+    try {
+      await deleteFixtureMutation({ fixtureId: fx._id as Id<"fixtures"> });
+      if (editingId === fx._id) resetFxForm();
+    } catch (err) {
+      setFxError(convexErrorMessage(err));
+    }
   };
 
-  const fullTeams = TEAMS.filter((t) => t.memberIds.length >= fmtOf(t).squadSize || t.status === "full").length;
-  const totalPlayers = TEAMS.reduce((sum, t) => sum + t.memberIds.length, 0);
   const stats = [
-    { v: String(fullTeams), l: "FULL SQUADS", d: "locked for fixtures" },
-    { v: String(TEAMS.length), l: "REGISTERED TEAMS", d: `${fullTeams} squad${fullTeams === 1 ? "" : "s"} full` },
-    { v: String(fixtures.length), l: "FIXTURES", d: "managed below" },
-    { v: String(totalPlayers), l: "PLAYERS REGISTERED", d: "across all squads" },
+    { v: statsData ? String(statsData.fullTeamCount) : "…", l: "FULL SQUADS", d: "locked for fixtures" },
+    { v: statsData ? String(statsData.totalTeamCount) : "…", l: "REGISTERED TEAMS", d: statsData ? `${statsData.fullTeamCount} squad${statsData.fullTeamCount === 1 ? "" : "s"} full` : "" },
+    { v: statsData ? String(statsData.fixtureCount) : "…", l: "FIXTURES", d: "managed below" },
+    { v: statsData ? String(statsData.totalPlayerSlots) : "…", l: "PLAYERS REGISTERED", d: "across all squads" },
   ];
-
-  if (!authed) return <Navigate to="/login?role=admin" replace />;
 
   return (
     <div className="shell admin-page">
@@ -200,17 +231,13 @@ export default function AdminPage() {
         </div>
         <div className="usercard">
           <div className="urow">
-            <Avatar ini={ADMIN.initials} bg="var(--danger)" s={38} />
+            <Avatar ini={me?.initials ?? "?"} bg="var(--danger)" s={38} />
             <div>
-              <div className="uname">{ADMIN.name}</div>
+              <div className="uname">{me?.name ?? "Organiser"}</div>
               <div className="usub">Organiser · Admin</div>
             </div>
           </div>
-          <button
-            type="button"
-            className="logout"
-            onClick={() => { sessionStorage.removeItem("mlcoe-admin-auth"); navigate("/login?role=admin"); }}
-          >
+          <button type="button" className="logout" onClick={() => void logout()}>
             Log out →
           </button>
         </div>
@@ -219,11 +246,7 @@ export default function AdminPage() {
       {/* Mobile chrome - the sidebar is hidden ≤980px, so nav + logout live here */}
       <header className="appbar-m admin-appbar-m">
         <span className="appbar-title">Admin <em>Portal</em></span>
-        <button
-          type="button"
-          className="btn-o admin-mobile-logout"
-          onClick={() => { sessionStorage.removeItem("mlcoe-admin-auth"); navigate("/login?role=admin"); }}
-        >
+        <button type="button" className="btn-o admin-mobile-logout" onClick={() => void logout()}>
           Log out
         </button>
       </header>
@@ -262,7 +285,7 @@ export default function AdminPage() {
           <div className="admin-section-head">
             <div className="eyebrow-txt">Registered teams</div>
             <h2>Every team on the board</h2>
-            <p className="admin-section-sub">{filteredTeams.length} of {TEAMS.length} teams · squad fill, captains &amp; pending requests at a glance · phones are admin-only</p>
+            <p className="admin-section-sub">{filteredTeams.length} of {totalTeams} teams · squad fill, captains &amp; pending requests at a glance · phones are admin-only</p>
           </div>
           <div className="admin-filters">
             <input
@@ -296,44 +319,42 @@ export default function AdminPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredTeams.map((t) => {
-                  const fmt = fmtOf(t);
-                  const captain = byId(t.captainId);
-                  const full = t.memberIds.length >= fmt.squadSize || t.status === "full";
-                  const pending = JOIN_REQUESTS.filter((r) => r.teamId === t.id && r.status === "pending").length;
-                  const pct = Math.min(100, Math.round((t.memberIds.length / fmt.squadSize) * 100));
+                {teamsData === undefined ? (
+                  <tr><td colSpan={7} className="mut">Loading teams…</td></tr>
+                ) : filteredTeams.map((t) => {
+                  const pct = Math.min(100, Math.round((t.memberCount / Math.max(1, t.squadSize)) * 100));
                   return (
-                    <tr key={t.id}>
+                    <tr key={t._id}>
                       <td>
-                        <Link className="admin-team-link" to={`/admin/team/${t.id}`}>{t.name}</Link>
+                        <Link className="admin-team-link" to={`/admin/team/${t._id}`}>{t.name}</Link>
                         <div className="mut" style={{ fontSize: 13 }}>{t.branch} branch</div>
                       </td>
                       <td data-label="Sport + Format">
-                        <span className="pill pill-sport" style={{ background: `var(${fmt.tintVar})` }}>{fmt.label}</span>
+                        <span className="pill pill-sport" style={{ background: `var(${tintOf(t.formatCode)})` }}>{t.formatLabel}</span>
                       </td>
                       <td data-label="Captain" className="admin-nowwrap">
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                          <Avatar ini={captain.initials} bg={`var(${fmt.tintVar})`} s={34} />
-                          <b>{captain.name}</b>
+                          <Avatar ini={t.captain?.initials ?? "?"} bg={`var(${tintOf(t.formatCode)})`} s={34} />
+                          <b>{t.captain?.name ?? "—"}</b>
                         </span>
                       </td>
-                      <td data-label="Phone" className="admin-nowwrap">{captain.phone}</td>
+                      <td data-label="Phone" className="admin-nowwrap">{t.captainPhone ?? "—"}</td>
                       <td data-label="Squad">
-                        <div className="progress admin-squad-bar" role="img" aria-label={`${t.memberIds.length} of ${fmt.squadSize} players registered`}>
+                        <div className="progress admin-squad-bar" role="img" aria-label={`${t.memberCount} of ${t.squadSize} players registered`}>
                           <div style={{ width: `${pct}%` }} />
                         </div>
-                        <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>{t.memberIds.length} / {fmt.squadSize}</div>
+                        <div className="mut" style={{ fontSize: 13, marginTop: 4 }}>{t.memberCount} / {t.squadSize}</div>
                       </td>
                       <td data-label="Status">
-                        {full ? (
+                        {t.isFull ? (
                           <span className="pill pill-active"><Check size={12} strokeWidth={3} /> FULL</span>
                         ) : (
                           <span className="pill pill-forming">FORMING</span>
                         )}
                       </td>
                       <td data-label="Requests">
-                        {pending > 0 ? (
-                          <span className="pill pill-temp"><Clock size={12} /> {pending} pending</span>
+                        {t.pendingCount > 0 ? (
+                          <span className="pill pill-temp"><Clock size={12} /> {t.pendingCount} pending</span>
                         ) : (
                           <span className="mut">-</span>
                         )}
@@ -341,7 +362,7 @@ export default function AdminPage() {
                     </tr>
                   );
                 })}
-                {filteredTeams.length === 0 ? (
+                {teamsData && filteredTeams.length === 0 ? (
                   <tr><td colSpan={7} className="mut">No teams match - try another sport or status.</td></tr>
                 ) : null}
               </tbody>
@@ -352,7 +373,6 @@ export default function AdminPage() {
             <span style={{ fontWeight: 800, color: "#b3540a" }}>Full squads are fixture-ready</span>
           </div>
         </section>
-
 
         <section id="admin-fixtures" aria-label="Fixtures manager">
           <div className="admin-section-head">
@@ -394,14 +414,14 @@ export default function AdminPage() {
                 <span className="lbl">TEAM A</span>
                 <select className="select" value={fxTeamA} onChange={(e) => setFxTeamA(e.target.value)} disabled={fxTeams.length < 2} aria-label="First team">
                   <option value="">Select team…</option>
-                  {fxTeams.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.branch})</option>)}
+                  {fxTeams.map((t) => <option key={t._id} value={t._id}>{t.name} ({t.branch})</option>)}
                 </select>
               </label>
               <label className="field">
                 <span className="lbl">TEAM B</span>
                 <select className="select" value={fxTeamB} onChange={(e) => setFxTeamB(e.target.value)} disabled={fxTeams.length < 2} aria-label="Second team">
                   <option value="">Select team…</option>
-                  {fxTeams.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.branch})</option>)}
+                  {fxTeams.map((t) => <option key={t._id} value={t._id}>{t.name} ({t.branch})</option>)}
                 </select>
               </label>
               <label className="field">
@@ -446,44 +466,44 @@ export default function AdminPage() {
                 {editingId ? (
                   <button type="button" className="btn-o" onClick={resetFxForm}>Cancel edit</button>
                 ) : null}
-                <button type="submit" className="btn-p">{editingId ? "Save changes" : "Create fixture →"}</button>
+                <button type="submit" className="btn-p" disabled={fxSubmitting}>
+                  {fxSubmitting ? "Saving…" : editingId ? "Save changes" : "Create fixture →"}
+                </button>
               </div>
             </div>
           </form>
 
           <div className="admin-fx-list">
-            {visibleFixtures.map((fx) => {
-              const fmt = SPORT_FORMATS.find((f) => f.code === fx.formatCode);
-              return (
-                <article className="card admin-fx-card" key={fx.id}>
-                  <div className="admin-fx-top">
-                    <span className="pill pill-sport" style={{ background: fmt ? `var(${fmt.tintVar})` : "var(--bone)" }}>
-                      {fx.sport.toUpperCase()} · {fx.stage.toUpperCase()}
-                    </span>
-                    <span className={`pill admin-fx-status--${fx.status}`}>{fx.status.toUpperCase()}</span>
-                  </div>
-                  <p className="admin-fx-teams">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
-                  <p className="admin-fx-meta">
-                    {formatFixtureDate(fx.date)} · {fx.venue || "Venue TBC"}
-                    {fx.scoreA || fx.scoreB ? <> &middot; <b style={{ color: "var(--ink)" }}>{fx.scoreA || "-"} – {fx.scoreB || "-"}</b></> : null}
-                  </p>
-                  <div className="admin-fx-btns">
-                    <button type="button" className="btn-o" onClick={() => startEditFx(fx)}>
-                      <Pencil size={15} /> Edit
-                    </button>
-                    <button type="button" className="btn-o danger-text" onClick={() => deleteFx(fx)}>
-                      <Trash2 size={15} /> Delete
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+            {allFixtures === undefined ? (
+              <p className="admin-fx-empty" role="status">Loading fixtures…</p>
+            ) : visibleFixtures.map((fx) => (
+              <article className="card admin-fx-card" key={fx._id}>
+                <div className="admin-fx-top">
+                  <span className="pill pill-sport" style={{ background: `var(${tintOf(fx.formatCode)})` }}>
+                    {fx.sport.toUpperCase()} · {fx.stage.toUpperCase()}
+                  </span>
+                  <span className={`pill admin-fx-status--${fx.status}`}>{fx.status.toUpperCase()}</span>
+                </div>
+                <p className="admin-fx-teams">{fx.teamAName} <em>vs</em> {fx.teamBName}</p>
+                <p className="admin-fx-meta">
+                  {formatFixtureDate(fx.date)} · {fx.venue || "Venue TBC"}
+                  {fx.scoreA || fx.scoreB ? <> &middot; <b style={{ color: "var(--ink)" }}>{fx.scoreA || "-"} – {fx.scoreB || "-"}</b></> : null}
+                </p>
+                <div className="admin-fx-btns">
+                  <button type="button" className="btn-o" onClick={() => startEditFx(fx)}>
+                    <Pencil size={15} /> Edit
+                  </button>
+                  <button type="button" className="btn-o danger-text" onClick={() => void deleteFx(fx)}>
+                    <Trash2 size={15} /> Delete
+                  </button>
+                </div>
+              </article>
+            ))}
           </div>
-          {visibleFixtures.length === 0 ? (
+          {allFixtures && visibleFixtures.length === 0 ? (
             <p className="admin-fx-empty" role="status">No fixtures here yet — create the first one above once two teams are registered.</p>
           ) : null}
         </section>
-
       </main>
     </div>
   );
@@ -496,23 +516,25 @@ export default function AdminPage() {
 export function AdminTeamPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [authed] = useState(() => {
-    try { return sessionStorage.getItem("mlcoe-admin-auth") === "1"; } catch { return false; }
-  });
-  const team = TEAMS.find((t) => t.id === id);
-  const [allFixtures] = useState(loadFixtures);
+  const { signOut } = useAuthActions();
+  const validId = id && TEAM_ID_RE.test(id) ? (id as Id<"teams">) : null;
+  const data = useQuery(api.teams.getAdminTeam, validId ? { teamId: validId } : "skip");
 
-  if (!authed) return <Navigate to="/login?role=admin" replace />;
-  if (!team) return <Navigate to="/admin" replace />;
+  if (data === undefined) {
+    return (
+      <div className="shell admin-page admin-team-shell">
+        <main className="maincol admin-team-main">
+          <p role="status" style={{ color: "var(--muted)", fontWeight: 700 }}>Loading team…</p>
+        </main>
+      </div>
+    );
+  }
+  if (!validId || data === null) return <Navigate to="/admin" replace />;
 
-  const fmt = fmtOf(team);
-  const captain = byId(team.captainId);
-  const joined = team.memberIds.length;
-  const full = joined >= fmt.squadSize || team.status === "full";
-  const pct = Math.min(100, Math.round((joined / Math.max(1, fmt.squadSize)) * 100));
-  const pending = JOIN_REQUESTS.filter((r) => r.teamId === team.id && r.status === "pending");
-  const decided = JOIN_REQUESTS.filter((r) => r.teamId === team.id && r.status !== "pending");
-  const teamFixtures = allFixtures.filter((f) => f.teamAId === team.id || f.teamBId === team.id);
+  const { team, roster, pendingRequests, decidedCount, fixtures } = data;
+  const captain = team.captain;
+  const joined = team.memberCount;
+  const pct = Math.min(100, Math.round((joined / Math.max(1, team.squadSize)) * 100));
 
   return (
     <div className="shell admin-page admin-team-shell">
@@ -526,40 +548,43 @@ export function AdminTeamPage() {
         <button
           type="button"
           className="btn-o admin-team-logout"
-          onClick={() => { sessionStorage.removeItem("mlcoe-admin-auth"); navigate("/login?role=admin"); }}
+          onClick={async () => {
+            await signOut();
+            navigate("/login?role=admin");
+          }}
         >
           Log out
         </button>
       </header>
 
       <main className="maincol admin-team-main">
-        <section className="admin-team-hero" style={{ "--tint": `var(${fmt.tintVar})` } as CSSProperties} aria-labelledby="admin-team-title">
-          <div className="admin-team-disc" aria-hidden="true">{captain.initials}</div>
+        <section className="admin-team-hero" style={{ "--tint": `var(${tintOf(team.formatCode)})` } as CSSProperties} aria-labelledby="admin-team-title">
+          <div className="admin-team-disc" aria-hidden="true">{captain?.initials ?? "?"}</div>
           <div className="admin-team-hero-main">
             <div className="admin-team-hero-pills">
-              <span className="pill pill-sport" style={{ background: `var(${fmt.tintVar})` }}>{fmt.sport.toUpperCase()}</span>
-              <span className="pill">{fmt.label.replace(`${fmt.sport} · `, "")}</span>
-              {full ? (
+              <span className="pill pill-sport" style={{ background: `var(${tintOf(team.formatCode)})` }}>{team.sport.toUpperCase()}</span>
+              <span className="pill">{team.formatLabel.replace(`${team.sport} · `, "")}</span>
+              {team.isFull ? (
                 <span className="pill pill-active"><Check size={12} strokeWidth={3} /> SQUAD FULL</span>
               ) : (
-                <span className="pill pill-forming">{fmt.squadSize - joined} SLOT{fmt.squadSize - joined === 1 ? "" : "S"} LEFT</span>
+                <span className="pill pill-forming">{team.slotsLeft} SLOT{team.slotsLeft === 1 ? "" : "S"} LEFT</span>
               )}
             </div>
             <h1 id="admin-team-title">{team.name}</h1>
             <p className="admin-team-sub">{team.branch} branch &middot; registered via the student portal</p>
             <div className="admin-team-progress-row">
-              <div className="progress admin-team-progress" role="img" aria-label={`${joined} of ${fmt.squadSize} squad places filled`}>
+              <div className="progress admin-team-progress" role="img" aria-label={`${joined} of ${team.squadSize} squad places filled`}>
                 <div style={{ width: `${pct}%` }} />
               </div>
-              <b>{joined} / {fmt.squadSize} players</b>
+              <b>{joined} / {team.squadSize} players</b>
             </div>
           </div>
           <div className="admin-team-captain">
-            <Avatar ini={captain.initials} bg={`var(${fmt.tintVar})`} s={56} />
+            <Avatar ini={captain?.initials ?? "?"} bg={`var(${tintOf(team.formatCode)})`} s={56} />
             <div>
               <div className="caplbl">CAPTAIN &middot; ADMIN CONTACT</div>
-              <div className="capname" style={{ fontSize: 17 }}>{captain.name}</div>
-              <div className="admin-team-phone">{captain.phone}</div>
+              <div className="capname" style={{ fontSize: 17 }}>{captain?.name ?? "—"}</div>
+              <div className="admin-team-phone">{team.captainPhone ?? "No phone added"}</div>
             </div>
           </div>
         </section>
@@ -567,56 +592,50 @@ export function AdminTeamPage() {
         <div className="admin-team-grid">
           <section className="card admin-team-roster" aria-labelledby="admin-roster-title">
             <h2 id="admin-roster-title">Squad roster ({joined})</h2>
-            {team.memberIds.map((mid) => {
-              const m = byId(mid);
-              return (
-                <div className="member-row" key={mid}>
-                  <Avatar ini={m.initials} bg={`var(${fmt.tintVar})`} s={40} />
-                  <div className="who">
-                    <span className="nm">
-                      {m.name} {mid === team.captainId ? <span style={{ color: "#b3540a", fontWeight: 800 }}>★ Captain</span> : null}
-                    </span>
-                    <span className="br">{m.branch} · {m.year} · Roll {m.roll}</span>
-                  </div>
-                  <span className="ph">{m.phone}</span>
+            {roster.map((m) => (
+              <div className="member-row" key={m._id}>
+                <Avatar ini={m.initials} bg={`var(${tintOf(team.formatCode)})`} s={40} />
+                <div className="who">
+                  <span className="nm">
+                    {m.name} {m.isCaptain ? <span style={{ color: "#b3540a", fontWeight: 800 }}>★ Captain</span> : null}
+                  </span>
+                  <span className="br">{m.branch} · {m.year} · Roll {m.roll}</span>
                 </div>
-              );
-            })}
+                <span className="ph">{m.phone ?? "—"}</span>
+              </div>
+            ))}
             <p className="note">Phones are visible to admins and this team&rsquo;s captain only.</p>
           </section>
 
           <div className="admin-team-side">
             <section className="card admin-team-side-card" aria-labelledby="admin-team-requests-title">
-              <h2 id="admin-team-requests-title">Join requests <span className="nav-badge">{pending.length}</span></h2>
-              {pending.length > 0 ? pending.map((r) => {
-                const s = byId(r.studentId);
-                return (
-                  <div className="member-row" key={r.id}>
-                    <Avatar ini={s.initials} bg="var(--tint-clay)" s={38} />
-                    <div className="who">
-                      <span className="nm">{s.name}</span>
-                      <span className="br">{s.branch} · {s.year}</span>
-                    </div>
-                    <span className="ph">{s.phone}</span>
+              <h2 id="admin-team-requests-title">Join requests <span className="nav-badge">{pendingRequests.length}</span></h2>
+              {pendingRequests.length > 0 ? pendingRequests.map((r) => (
+                <div className="member-row" key={r._id}>
+                  <Avatar ini={r.student?.initials ?? "?"} bg="var(--tint-clay)" s={38} />
+                  <div className="who">
+                    <span className="nm">{r.student?.name ?? "Unknown player"}</span>
+                    <span className="br">{r.student ? `${r.student.branch} · ${r.student.year}` : ""}</span>
                   </div>
-                );
-              }) : (
+                  <span className="ph">{r.phone ?? "—"}</span>
+                </div>
+              )) : (
                 <p className="note" style={{ margin: 0 }}>No pending requests for this team.</p>
               )}
-              {decided.length > 0 ? (
-                <p className="note" style={{ margin: "10px 0 0" }}>{decided.length} decided request{decided.length === 1 ? "" : "s"} on record.</p>
+              {decidedCount > 0 ? (
+                <p className="note" style={{ margin: "10px 0 0" }}>{decidedCount} decided request{decidedCount === 1 ? "" : "s"} on record.</p>
               ) : null}
             </section>
 
             <section className="card admin-team-side-card" aria-labelledby="admin-team-fixtures-title">
               <h2 id="admin-team-fixtures-title">Fixtures</h2>
-              {teamFixtures.length > 0 ? teamFixtures.map((fx) => (
-                <div className="admin-team-fx" key={fx.id}>
+              {fixtures.length > 0 ? fixtures.map((fx) => (
+                <div className="admin-team-fx" key={fx._id}>
                   <div className="admin-fx-top">
-                    <span className="pill pill-sport" style={{ background: `var(${fmt.tintVar})` }}>{fx.stage.toUpperCase()}</span>
+                    <span className="pill pill-sport" style={{ background: `var(${tintOf(fx.formatCode)})` }}>{fx.stage.toUpperCase()}</span>
                     <span className={`pill admin-fx-status--${fx.status}`}>{fx.status.toUpperCase()}</span>
                   </div>
-                  <p className="admin-team-fx-match">{teamName(fx.teamAId)} <em>vs</em> {teamName(fx.teamBId)}</p>
+                  <p className="admin-team-fx-match">{fx.teamAName} <em>vs</em> {fx.teamBName}</p>
                   <p className="admin-fx-meta">
                     {formatFixtureDate(fx.date)} &middot; {fx.venue || "Venue TBC"}
                     {fx.scoreA || fx.scoreB ? <> &middot; <b style={{ color: "var(--ink)" }}>{fx.scoreA || "-"} – {fx.scoreB || "-"}</b></> : null}

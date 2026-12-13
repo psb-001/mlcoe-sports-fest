@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import LandingPage from "./landing/LandingPage";
 import Login from "./pages/Login";
+import { AdminGuard, StudentGuard } from "./auth/session";
 /* Route-level code splitting: landing + login stay in the first paint,
    the student app / admin portal / sport pages load on navigation. */
 const AppShell = lazy(() => import("./pages/StudentPages").then((m) => ({ default: m.AppShell })));
@@ -81,14 +82,14 @@ export default function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/sport/:slug" element={<SportPage />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/app" element={<AppShell />}>
+      <Route path="/app" element={<StudentGuard><AppShell /></StudentGuard>}>
         <Route index element={<FeedPage />} />
         <Route path="create" element={<CreateTeamPage />} />
         <Route path="team/:id" element={<TeamDetailPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
-      <Route path="/admin/team/:id" element={<AdminTeamPage />} />
-      <Route path="/admin" element={<AdminPage />} />
+      <Route path="/admin/team/:id" element={<AdminGuard><AdminTeamPage /></AdminGuard>} />
+      <Route path="/admin" element={<AdminGuard><AdminPage /></AdminGuard>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>

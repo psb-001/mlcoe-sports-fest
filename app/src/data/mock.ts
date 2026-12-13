@@ -116,3 +116,7 @@ export const PENDING_FOR_MY_TEAMS = JOIN_REQUESTS.filter(
 
 export const fmtOf = (team: Team): SportFormat =>
   SPORT_FORMATS.find((f) => f.code === team.formatCode) ?? SPORT_FORMATS[0];
+
+/** CSS tint var for a format code (backend formats have no tint; UI-only). */
+export const tintOf = (code: string): string =>
+  SPORT_FORMATS.find((f) => f.code === code)?.tintVar ?? "--tint-sky";

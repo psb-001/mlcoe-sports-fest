@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Check, Clock, Home, Lock, LogOut, Plus, ShieldCheck, Trophy, User, Users, X } from "lucide-react";
-import { CURRENT_USER, fmtOf, byId, type Team } from "../data/mock";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { tintOf } from "../data/mock";
 
 export function Avatar({ ini, bg, s = 38 }: { ini: string; bg?: string; s?: number }) {
   return (
@@ -99,40 +100,75 @@ export function ProgressBar({ value, max }: { value: number; max: number }) {
   );
 }
 
-export function TeamCard({ team }: { team: Team }) {
-  const fmt = fmtOf(team);
-  const captain = byId(team.captainId);
-  const joined = team.memberIds.length;
-  const slotsLeft = fmt.squadSize - joined;
-  const [sent, setSent] = useState(false);
-  const state: TeamVisualState =
-    team.status === "full" || slotsLeft <= 0 ? "full" : sent ? "sent" : slotsLeft === 1 ? "slots" : "forming";
-  const memberPreview = team.memberIds.slice(0, 3).map(byId);
+/** Live team shape returned by the Convex teams queries (enriched). */
+export interface TeamCardData {
+  _id: string;
+  name: string;
+  branch: string;
+  formatCode: string;
+  sport: string;
+  formatLabel: string;
+  squadSize: number;
+  kind: string;
+  status: string;
+  captain: { _id: string; name: string; initials: string } | null;
+  memberCount: number;
+  slotsLeft: number;
+  isFull: boolean;
+  preview: { _id: string; initials: string }[];
+  myRelation: "captain" | "member" | "pending" | "declined" | "none";
+}
+
+export function TeamCard({
+  team,
+  onJoin,
+  joiningId,
+  disableLink = false,
+}: {
+  team: TeamCardData;
+  onJoin?: (teamId: string) => void;
+  joiningId?: string | null;
+  disableLink?: boolean;
+}) {
+  const joined = team.memberCount;
+  const slotsLeft = team.slotsLeft;
+  const state: TeamVisualState = team.isFull
+    ? "full"
+    : team.myRelation === "pending"
+      ? "sent"
+      : slotsLeft === 1
+        ? "slots"
+        : "forming";
+  const joining = joiningId === team._id;
 
   return (
     <article className="team-card">
       <div className="toprow">
-        <span className="pill pill-sport" style={{ background: `var(--${fmt.tintVar.replace("--", "")})` }}>
-          {fmt.sport.toUpperCase()}
-          {fmt.kind === "duo" ? " · DOUBLES" : ""}
+        <span className="pill pill-sport" style={{ background: `var(${tintOf(team.formatCode)})` }}>
+          {team.sport.toUpperCase()}
+          {team.kind === "duo" ? " · DOUBLES" : ""}
         </span>
         <StatusPill state={state} slotsLeft={slotsLeft} />
       </div>
       <h3>
-        <Link to={`/app/team/${team.id}`} style={{ color: "inherit", textDecoration: "none" }}>
-          {team.name}
-        </Link>
+        {disableLink ? (
+          team.name
+        ) : (
+          <Link to={`/app/team/${team._id}`} style={{ color: "inherit", textDecoration: "none" }}>
+            {team.name}
+          </Link>
+        )}
       </h3>
       <div className="caprow">
-        <Avatar ini={captain.initials} bg={`var(${fmt.tintVar})`} s={36} />
+        <Avatar ini={team.captain?.initials ?? "?"} bg={`var(${tintOf(team.formatCode)})`} s={36} />
         <div>
           <div className="caplbl">CAPTAIN</div>
-          <div className="capname">{captain.name}</div>
+          <div className="capname">{team.captain?.name ?? "—"}</div>
         </div>
       </div>
       <div className="membersrow">
-        {memberPreview.map((m) => (
-          <Avatar key={m.id} ini={m.initials} bg="var(--tint-sky)" s={28} />
+        {team.preview.map((m) => (
+          <Avatar key={m._id} ini={m.initials} bg="var(--tint-sky)" s={28} />
         ))}
         <span>{joined} joined</span>
       </div>
@@ -140,14 +176,20 @@ export function TeamCard({ team }: { team: Team }) {
         <div className="proglabels">
           <span>Squad</span>
           <b>
-            {joined} / {fmt.squadSize}
+            {joined} / {team.squadSize}
           </b>
         </div>
-        <ProgressBar value={joined} max={fmt.squadSize} />
+        <ProgressBar value={joined} max={team.squadSize} />
       </div>
       <div className="cardfoot">
         <span className="hint">{state === "full" ? "Squad complete" : "Tap join - captain sees your phone"}</span>
-        {state === "full" ? (
+        {team.myRelation === "captain" ? (
+          <span className="sent-btn">★ Captain</span>
+        ) : team.myRelation === "member" ? (
+          <span className="sent-btn">
+            <Check size={14} strokeWidth={3} /> On the squad
+          </span>
+        ) : state === "full" ? (
           <span className="full-btn">
             <Check size={14} strokeWidth={3} /> Team full
           </span>
@@ -156,8 +198,13 @@ export function TeamCard({ team }: { team: Team }) {
             <Clock size={14} /> Request sent
           </span>
         ) : (
-          <button type="button" className="join-btn" onClick={() => setSent(true)}>
-            I want to join
+          <button
+            type="button"
+            className="join-btn"
+            disabled={joining || !onJoin}
+            onClick={() => onJoin?.(team._id)}
+          >
+            {joining ? "Sending…" : "I want to join"}
           </button>
         )}
       </div>
@@ -183,12 +230,32 @@ export function LockedField({ label, value }: { label: string; value: string }) 
   );
 }
 
-export function SideNav({ active }: { active: string }) {
+export interface NavUser {
+  name: string;
+  initials: string;
+  branch: string;
+  year: string;
+  roll: string;
+  phone?: string | null;
+}
+
+export function SideNav({
+  active,
+  user,
+  myTeamId,
+  pendingCount = 0,
+}: {
+  active: string;
+  user: NavUser;
+  myTeamId?: string | null;
+  pendingCount?: number;
+}) {
   const navigate = useNavigate();
+  const { signOut } = useAuthActions();
   const item = (key: string, label: string, icon: ReactNode, badge?: string) => (
     <NavLink
       key={key}
-      to={key === "feed" ? "/app" : key === "my" ? "/app/team/t1" : key === "create" ? "/app/create" : "/app/profile"}
+      to={key === "feed" ? "/app" : key === "my" ? (myTeamId ? `/app/team/${myTeamId}` : "/app") : key === "create" ? "/app/create" : "/app/profile"}
       end={key === "feed"}
       className={() => (active === key ? "navitem active" : "navitem")}
     >
@@ -206,10 +273,10 @@ export function SideNav({ active }: { active: string }) {
         </div>
         <nav className="navlist" aria-label="Student">
           {item("feed", "Teams in my branch", <Users size={17} />)}
-          {item("my", "My Teams", <Trophy size={17} />, "2")}
+          {item("my", "My Teams", <Trophy size={17} />, pendingCount > 0 ? String(pendingCount) : undefined)}
           {item("create", "Create a Team", <Plus size={17} />)}
           {item("profile", "Profile", <User size={17} />)}
-          <Link className="navitem nav-admin-locked" to="/login?role=admin">
+          <Link className="navitem nav-admin-locked" to="/admin">
             <span className="nav-ic" aria-hidden="true"><ShieldCheck size={17} /></span>
             <span style={{ flex: 1 }}>Admin Portal</span>
             <small>organisers only</small>
@@ -218,19 +285,22 @@ export function SideNav({ active }: { active: string }) {
       </div>
       <div className="usercard">
         <div className="urow">
-          <Avatar ini={CURRENT_USER.initials} s={38} />
+          <Avatar ini={user.initials} s={38} />
           <div>
-            <div className="uname">{CURRENT_USER.name}</div>
+            <div className="uname">{user.name}</div>
             <div className="usub">
-              {CURRENT_USER.branch} · {CURRENT_USER.year} · Roll {CURRENT_USER.roll}
+              {user.branch} · {user.year} · Roll {user.roll}
             </div>
           </div>
         </div>
-        <div className="uphone">Phone {CURRENT_USER.phone}</div>
+        <div className="uphone">Phone {user.phone ?? "not added yet"}</div>
         <button
           type="button"
           className="logout"
-          onClick={() => navigate("/login")}
+          onClick={async () => {
+            await signOut();
+            navigate("/login");
+          }}
           style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
         >
           <LogOut size={13} /> Log out →
@@ -240,7 +310,7 @@ export function SideNav({ active }: { active: string }) {
   );
 }
 
-export function AppBarM({ title, backTo }: { title: string; backTo?: string }) {
+export function AppBarM({ title, backTo, ini = "?" }: { title: string; backTo?: string; ini?: string }) {
   return (
     <header className="appbar-m" style={{ background: "var(--blk)", height: 60, padding: "0 16px", alignItems: "center", justifyContent: "space-between" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -254,15 +324,23 @@ export function AppBarM({ title, backTo }: { title: string; backTo?: string }) {
         )}
         <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "#fff" }}>{title}</span>
       </div>
-      <Avatar ini={CURRENT_USER.initials} s={34} />
+      <Avatar ini={ini} s={34} />
     </header>
   );
 }
 
-export function MobileTabBar({ active }: { active: string }) {
+export function MobileTabBar({
+  active,
+  myTeamId,
+  pendingCount = 0,
+}: {
+  active: string;
+  myTeamId?: string | null;
+  pendingCount?: number;
+}) {
   const tabs = [
     { key: "feed", label: "Feed", to: "/app", icon: <Home size={18} /> },
-    { key: "my", label: "My Teams", to: "/app/team/t1", icon: <User size={18} />, badge: "2" },
+    { key: "my", label: "My Teams", to: myTeamId ? `/app/team/${myTeamId}` : "/app", icon: <User size={18} />, badge: pendingCount > 0 ? String(pendingCount) : undefined },
     { key: "create", label: "Create", to: "/app/create", icon: <Plus size={18} /> },
     { key: "profile", label: "Profile", to: "/app/profile", icon: <User size={18} /> },
   ];
