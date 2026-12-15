@@ -15,6 +15,8 @@ const ProfilePage = lazy(() => import("./pages/StudentPages").then((m) => ({ def
 const AdminPage = lazy(() => import("./pages/Admin"));
 const AdminTeamPage = lazy(() => import("./pages/Admin").then((m) => ({ default: m.AdminTeamPage })));
 const SportPage = lazy(() => import("./pages/SportPage"));
+const Gallery = lazy(() => import("./pages/Gallery"));
+const Volunteers = lazy(() => import("./pages/Volunteers"));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -80,6 +82,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/sport/:slug" element={<SportPage />} />
+      <Route path="/gallery" element={<Gallery />} />
+      <Route path="/volunteers" element={<Volunteers />} />
       <Route path="/login" element={<Login />} />
       <Route path="/app" element={<AppShell />}>
         <Route index element={<FeedPage />} />

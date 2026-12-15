@@ -34,6 +34,8 @@ export default function SiteFooter() {
             <div className="sf-group">
               <h3>Explore</h3>
               <Link to="/#sports">Sports</Link>
+              <Link to="/gallery">Gallery</Link>
+              <Link to="/volunteers">Volunteers</Link>
               <Link to="/#top">Back to top</Link>
             </div>
             <div className="sf-group">
