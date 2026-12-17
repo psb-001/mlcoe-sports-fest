@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Globe } from "lucide-react";
+import { VolunteerLink } from "./VolunteerTransition";
 import "./SiteFooter.css";
 
 /* Shared sign-off footer for the public pages (landing + sport pages).
@@ -35,7 +36,7 @@ export default function SiteFooter() {
               <h3>Explore</h3>
               <Link to="/#sports">Sports</Link>
               <Link to="/gallery">Gallery</Link>
-              <Link to="/volunteers">Volunteers</Link>
+              <VolunteerLink>Volunteers</VolunteerLink>
               <Link to="/#top">Back to top</Link>
             </div>
             <div className="sf-group">

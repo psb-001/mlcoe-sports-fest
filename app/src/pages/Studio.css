@@ -1,0 +1,59 @@
+/* /studio — full-height embedded Sanity Studio + the "not connected
+   yet" setup notice shown until VITE_SANITY_PROJECT_ID is set. */
+
+.studio-shell { height: 100dvh; }
+
+.studio-setup {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bone);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+.studio-setup-card {
+  max-width: 560px;
+  padding: 28px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.studio-setup-kicker {
+  margin: 0 0 14px;
+  font: 800 12px var(--font-display);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.studio-setup-card h1 {
+  margin: 0 0 14px;
+  font: 800 28px/1.15 var(--font-display);
+  letter-spacing: -.02em;
+}
+.studio-setup-card p, .studio-setup-card li { font-size: 15px; line-height: 1.6; font-weight: 600; color: var(--muted); }
+.studio-setup-card ol { margin: 0 0 14px; padding-left: 22px; }
+.studio-setup-card code {
+  padding: 1px 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: var(--surface-yellow);
+  color: var(--ink);
+  font-size: 13px;
+}
+.studio-setup-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 18px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--canary);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.studio-setup-home:focus-visible { outline: 3px solid var(--flame); outline-offset: 3px; }

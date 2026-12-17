@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Check, Clock, Home, Lock, LogOut, Plus, ShieldCheck, Trophy, User, Users, X } from "lucide-react";
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useClerk } from "@clerk/react";
 import { tintOf } from "../data/mock";
 
 export function Avatar({ ini, bg, s = 38 }: { ini: string; bg?: string; s?: number }) {
@@ -221,9 +221,9 @@ export function LockedField({ label, value }: { label: string; value: string }) 
     <div className="field">
       <span className="lbl">{label}</span>
       <div className="locked-box">
-        <span>{value}</span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700 }}>
-          <Lock size={12} /> organisers set
+        <span title={value} style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
+        <span title="Set by the organisers" style={{ display: "inline-flex", alignItems: "center", flex: "none", color: "var(--muted)" }}>
+          <Lock size={13} aria-hidden="true" />
         </span>
       </div>
     </div>
@@ -251,7 +251,7 @@ export function SideNav({
   pendingCount?: number;
 }) {
   const navigate = useNavigate();
-  const { signOut } = useAuthActions();
+  const { signOut } = useClerk();
   const item = (key: string, label: string, icon: ReactNode, badge?: string) => (
     <NavLink
       key={key}

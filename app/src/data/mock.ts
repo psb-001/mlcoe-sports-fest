@@ -27,7 +27,7 @@ export interface SportFormat {
 }
 
 export const SPORT_FORMATS: SportFormat[] = [
-  { code: "football", label: "Football · 11-a-side", sport: "Football", squadSize: 15, kind: "team", tintVar: "--tint-sky" },
+  { code: "football", label: "Football · 7-a-side", sport: "Football", squadSize: 12, kind: "team", tintVar: "--tint-sky" },
   { code: "cricket", label: "Cricket · 11-a-side", sport: "Cricket", squadSize: 15, kind: "team", tintVar: "--tint-sand" },
   { code: "volleyball", label: "Volleyball · 6-a-side", sport: "Volleyball", squadSize: 12, kind: "team", tintVar: "--tint-clay" },
   { code: "kabaddi", label: "Kabaddi · 7 on court", sport: "Kabaddi", squadSize: 12, kind: "team", tintVar: "--tint-clay" },

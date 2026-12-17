@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { Check, Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useClerk } from "@clerk/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { useApiQuery } from "../api/hooks";
+import type { AdminStats, AdminTeamDetail, EnrichedTeam } from "../api/types";
 import { tintOf } from "../data/mock";
 import { convexErrorMessage, useMe } from "../auth/session";
 import {
@@ -22,10 +24,17 @@ type FixtureRow = FunctionReturnType<typeof api.fixtures.listAdmin>[number];
 type FixtureStatus = FixtureRow["status"];
 const TEAM_ID_RE = /^[A-Za-z0-9]{20,}$/;
 
+/** FY = first-year batch, SY = second-year batch (stored codes → display label). */
+function yearLabel(year: string): string {
+  if (year === "FY") return "First Year";
+  if (year === "SY") return "Second Year";
+  return year;
+}
+
 export default function AdminPage() {
   const navigate = useNavigate();
   const me = useMe();
-  const { signOut } = useAuthActions();
+  const { signOut } = useClerk();
   const logout = async () => {
     await signOut();
     navigate("/login?role=admin");
@@ -62,16 +71,18 @@ export default function AdminPage() {
   const [teamQuery, setTeamQuery] = useState("");
   const [teamSport, setTeamSport] = useState("All");
   const [teamStatus, setTeamStatus] = useState("All");
-  const teamsData = useQuery(api.teams.listAdminTeams, {
-    sport: teamSport === "All" ? undefined : teamSport,
-    status: teamStatus === "Full" ? "full" : teamStatus === "Forming" ? "forming" : "all",
-    search: teamQuery.trim() ? teamQuery.trim() : undefined,
-  });
+  const teamsParams = new URLSearchParams();
+  if (teamSport !== "All") teamsParams.set("sport", teamSport);
+  teamsParams.set("status", teamStatus === "Full" ? "full" : teamStatus === "Forming" ? "forming" : "all");
+  if (teamQuery.trim()) teamsParams.set("search", teamQuery.trim());
+  const teamsData = useApiQuery<{ teams: EnrichedTeam[]; totalTeams: number }>(
+    `/api/teams/admin?${teamsParams.toString()}`,
+  );
   const filteredTeams = teamsData?.teams ?? [];
   const totalTeams = teamsData?.totalTeams ?? 0;
 
-  /* ---- stats ---- */
-  const statsData = useQuery(api.admin.getStats);
+  /* ---- stats (fixture count comes from Convex below) ---- */
+  const statsData = useApiQuery<Omit<AdminStats, "fixtureCount">>("/api/admin/stats");
 
   /* ---- fixtures manager ---- */
   const allFixtures = useQuery(api.fixtures.listAdmin, {});
@@ -94,7 +105,9 @@ export default function AdminPage() {
   const [fxError, setFxError] = useState("");
   const [fxSubmitting, setFxSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const fxPickerTeams = useQuery(api.teams.listAdminTeams, { sport: fxSport });
+  const fxPickerTeams = useApiQuery<{ teams: EnrichedTeam[]; totalTeams: number }>(
+    `/api/teams/admin?sport=${encodeURIComponent(fxSport)}`,
+  );
   const fxTeams = fxPickerTeams?.teams ?? [];
   const fxFormats = formatsForSport(fxSport);
 
@@ -142,11 +155,16 @@ export default function AdminPage() {
       setFxError("Pick a valid stage.");
       return;
     }
+    const teamAName = fxTeams.find((t) => t._id === fxTeamA)?.name ?? "";
+    const teamBName = fxTeams.find((t) => t._id === fxTeamB)?.name ?? "";
+    if (!teamAName || !teamBName) { setFxError("Pick both teams for this fixture."); return; }
     const args = {
       sport: fxSport,
       formatCode: fxFormat,
-      teamAId: fxTeamA as Id<"teams">,
-      teamBId: fxTeamB as Id<"teams">,
+      teamAId: fxTeamA,
+      teamBId: fxTeamB,
+      teamAName,
+      teamBName,
       stage: fxStage as FixtureRow["stage"],
       date: fxDate,
       venue: fxVenue,
@@ -183,7 +201,7 @@ export default function AdminPage() {
   const stats = [
     { v: statsData ? String(statsData.fullTeamCount) : "…", l: "FULL SQUADS", d: "locked for fixtures" },
     { v: statsData ? String(statsData.totalTeamCount) : "…", l: "REGISTERED TEAMS", d: statsData ? `${statsData.fullTeamCount} squad${statsData.fullTeamCount === 1 ? "" : "s"} full` : "" },
-    { v: statsData ? String(statsData.fixtureCount) : "…", l: "FIXTURES", d: "managed below" },
+    { v: allFixtures ? String(allFixtures.length) : "…", l: "FIXTURES", d: "managed below" },
     { v: statsData ? String(statsData.totalPlayerSlots) : "…", l: "PLAYERS REGISTERED", d: "across all squads" },
   ];
 
@@ -516,9 +534,10 @@ export default function AdminPage() {
 export function AdminTeamPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { signOut } = useAuthActions();
-  const validId = id && TEAM_ID_RE.test(id) ? (id as Id<"teams">) : null;
-  const data = useQuery(api.teams.getAdminTeam, validId ? { teamId: validId } : "skip");
+  const { signOut } = useClerk();
+  const validId = id && TEAM_ID_RE.test(id) ? id : null;
+  const data = useApiQuery<AdminTeamDetail>(validId ? `/api/teams/${validId}/admin-team` : null);
+  const fixtures = useQuery(api.fixtures.listByTeam, validId ? { teamId: validId } : "skip") ?? [];
 
   if (data === undefined) {
     return (
@@ -531,7 +550,7 @@ export function AdminTeamPage() {
   }
   if (!validId || data === null) return <Navigate to="/admin" replace />;
 
-  const { team, roster, pendingRequests, decidedCount, fixtures } = data;
+  const { team, roster, pendingRequests, decidedCount } = data;
   const captain = team.captain;
   const joined = team.memberCount;
   const pct = Math.min(100, Math.round((joined / Math.max(1, team.squadSize)) * 100));
@@ -599,7 +618,7 @@ export function AdminTeamPage() {
                   <span className="nm">
                     {m.name} {m.isCaptain ? <span style={{ color: "#b3540a", fontWeight: 800 }}>★ Captain</span> : null}
                   </span>
-                  <span className="br">{m.branch} · {m.year} · Roll {m.roll}</span>
+                  <span className="br">{m.branch} · {yearLabel(m.year)} · Roll {m.roll}</span>
                 </div>
                 <span className="ph">{m.phone ?? "—"}</span>
               </div>
@@ -615,7 +634,7 @@ export function AdminTeamPage() {
                   <Avatar ini={r.student?.initials ?? "?"} bg="var(--tint-clay)" s={38} />
                   <div className="who">
                     <span className="nm">{r.student?.name ?? "Unknown player"}</span>
-                    <span className="br">{r.student ? `${r.student.branch} · ${r.student.year}` : ""}</span>
+                    <span className="br">{r.student ? `${r.student.branch} · ${yearLabel(r.student.year)}` : ""}</span>
                   </div>
                   <span className="ph">{r.phone ?? "—"}</span>
                 </div>

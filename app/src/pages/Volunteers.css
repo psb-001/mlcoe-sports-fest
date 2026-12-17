@@ -1,15 +1,435 @@
-.volunteers-content { padding-bottom: clamp(75px, 10vw, 120px); }
-.volunteers-intro { margin-bottom: 30px; }
-.volunteers-note { color: var(--muted); font-size: 16px; font-weight: 600; margin: 0 0 48px; }
-.volunteers-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.volunteers-group { min-width: 0; padding: clamp(22px, 3vw, 32px); background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 5px 5px 0 var(--ink); }
-.volunteers-group-heading h2 { margin: 0; font: 800 clamp(22px, 2.4vw, 30px)/1.1 var(--font-display); letter-spacing: -.025em; color: var(--ink); }
-.volunteers-group-heading p { margin: 8px 0 0; color: var(--muted); }
-.volunteers-empty { display: flex; align-items: center; gap: 12px; margin-top: 26px; padding: 18px; border: 2px dashed rgb(28 28 30 / .24); border-radius: 12px; color: #654b3a; font-size: 14px; font-weight: 600; }
-.volunteers-empty svg { color: #2478c8; flex: none; }
-.volunteers-list { display: grid; gap: 12px; list-style: none; padding: 0; margin: 24px 0 0; }
-.volunteer-card { display: flex; align-items: center; gap: 16px; color: var(--ink); }
-.volunteer-card img, .volunteer-avatar { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 2px solid var(--ink); background: #c5e3f7; }
-.volunteer-avatar { display: grid; place-items: center; }
-.volunteer-card h3 { margin: 0; font: 700 17px var(--font-display); }.volunteer-card p { margin: 4px 0 0; color: var(--muted); }
-@media (max-width: 700px) { .volunteers-groups { grid-template-columns: 1fr; gap: 16px; }.volunteers-note { margin-bottom: 32px; } }
+/* Volunteers — built on the Gallery subpage skeleton (Gallery.css: bone
+   ground, pill header, left-aligned intro) with squad cards copied from
+   the landing sport-card anatomy: pastel art band with sunburst, num chip,
+   corner star, ghost number, tilted paper card with hard ink shadow.
+   GSAP animates the outer .vv-squad wrappers; tilt/hover transforms live
+   on .vv-squad-inner so the two never fight. */
+
+.volunteers-content {
+  padding-top: clamp(28px, 4vw, 44px);
+  padding-bottom: clamp(48px, 6vw, 72px);
+}
+.volunteers-intro { margin-bottom: 0; }
+.volunteers-intro .gallery-kicker { margin-bottom: 16px; }
+.volunteers-intro h1 { font-size: clamp(40px, 6vw, 72px); }
+
+/* right intro column: gallery intro copy + landing chips, fills the row */
+.vv-intro-side { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.vv-intro-side p {
+  margin: 0;
+  max-width: 320px;
+  color: var(--muted);
+  line-height: 1.55;
+  font-weight: 600;
+  font-size: 15px;
+}
+.vv-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vv-stats li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 13px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.vv-stats li:first-child { background: var(--ink); color: var(--bone); }
+.vv-stats strong { font: 800 14px var(--font-display); color: var(--flame); }
+.vv-stats li:first-child strong { color: var(--canary); }
+
+/* ---------- squad grid (landing sports-grid rhythm) ---------- */
+
+.vv-squads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 22px;
+  margin-top: clamp(30px, 4vw, 44px);
+}
+/* Student Volunteers card sits below the side-by-side pair, full width */
+.vv-squad--wide { grid-column: 1 / -1; }
+.vv-squad-inner--toggle { cursor: pointer; }
+.vv-squad-inner--toggle:focus-visible { outline: 3px solid var(--flame); outline-offset: 3px; }
+
+/* tap-to-open hint on the Student Volunteers card */
+.vv-expand-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 800 11.5px var(--font-display);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.vv-expand-hint svg { transition: transform .3s ease; }
+.vv-expand-hint.is-open svg { transform: rotate(180deg); }
+.vv-squad-inner:hover .vv-expand-hint:not(.is-open) svg { transform: translateX(4px); }
+
+/* ---------- squad card (landing .sport-card-inner, exact) ---------- */
+
+.vv-squad-inner {
+  --squad-tint: #ffe49a;
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 7px 7px 0 var(--ink);
+  color: var(--ink);
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotate(var(--tilt, -1deg));
+  transition: transform .28s cubic-bezier(.34, 1.56, .64, 1), box-shadow .28s ease;
+  will-change: transform;
+}
+/* powder-pastel identities, landing sport-card values */
+.vv-squad--sky  { --squad-tint: #bfe0ff; }
+.vv-squad--sand { --squad-tint: #ffe49a; }
+.vv-squad--clay { --squad-tint: #ffb59d; }
+.vv-squad--rose { --squad-tint: #ffc9d9; }
+
+.vv-squad-inner:hover, .vv-squad-inner.is-tilting {
+  --tilt: 0deg;
+  box-shadow: 12px 12px 0 var(--ink);
+}
+
+/* pastel art band with poster sunburst, landing .sport-art values */
+.vv-squad-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px 20px;
+  background-color: var(--squad-tint);
+  border-bottom: 2.5px solid var(--ink);
+}
+.vv-squad-art::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  z-index: 0;
+  background: repeating-conic-gradient(from -4deg at 50% 50%, rgb(255 255 255 / .28) 0deg 6deg, transparent 6deg 12deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 30%, transparent 68%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 30%, transparent 68%);
+  pointer-events: none;
+}
+/* num chip, landing .sport-num-chip values */
+.vv-num-chip {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  background: var(--canary);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font: 800 12px var(--font-display);
+  letter-spacing: .08em;
+  transform: rotate(-4deg);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+}
+/* ghost number, landing .sport-ghost-num values */
+.vv-ghost-num {
+  position: absolute;
+  right: 6px;
+  bottom: -12px;
+  z-index: 0;
+  font: 800 76px/1 var(--font-display);
+  color: transparent;
+  -webkit-text-stroke: 2px rgb(28 28 30 / .22);
+  transform: rotate(5deg);
+  pointer-events: none;
+  user-select: none;
+}
+/* corner star, landing .sport-corner-star values */
+.vv-corner-star {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  color: var(--flame);
+  font-size: 16px;
+  line-height: 1;
+  transform: rotate(10deg);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+  transition: transform .3s ease, background-color .3s ease;
+  pointer-events: none;
+}
+.vv-squad-inner:hover .vv-corner-star { transform: rotate(130deg) scale(1.12); background: var(--canary); }
+
+/* squad icon disc, SportPage star-badge values */
+.vv-squad-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--canary);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  color: var(--ink);
+  transform: rotate(-6deg);
+  transition: transform .3s ease, background-color .3s ease;
+}
+.vv-squad-inner:hover .vv-squad-icon { transform: scale(1.07) rotate(-2deg) translateY(-4px); background: var(--paper); }
+
+/* info block, landing .sport-info values */
+.vv-squad-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 16px 20px 18px;
+}
+.vv-squad-info > h3 {
+  margin: 0;
+  font: 800 23px/1.08 var(--font-display);
+  letter-spacing: .005em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+/* Crimson tagline, landing .sport-tagline values */
+.vv-tagline {
+  margin: 3px 0 14px;
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--accent-text);
+}
+/* empty squad state, sport-dialog note + gallery empty-icon values */
+.vv-empty {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  border: 2px dashed rgb(28 28 30 / .3);
+  border-radius: 14px;
+  background: var(--surface-yellow);
+  color: var(--ink);
+}
+.vv-empty-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--canary);
+  color: var(--ink);
+}
+.vv-empty strong { font: 800 17px/1.25 var(--font-display); letter-spacing: -.01em; }
+.vv-empty p { margin: 3px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; font-weight: 600; }
+
+/* trading cards once names land, SportPage fact-card values */
+.vv-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vv-person {
+  padding: 18px 12px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 5px 5px 0 var(--ink);
+  text-align: center;
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+.vv-person:hover { transform: rotate(-1.5deg) translateY(-4px); box-shadow: 8px 8px 0 var(--ink); }
+img.vv-person-photo { display: block; }
+.vv-person-photo {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 11px;
+  object-fit: cover;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--squad-tint);
+  color: var(--ink);
+  font: 800 26px var(--font-display);
+}
+.vv-person h3 { margin: 0; font: 800 16px/1.15 var(--font-display); letter-spacing: -.01em; }
+.vv-person p { margin: 4px 0 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+
+/* ---------- expanded volunteer list (below the Student card) ---------- */
+
+.vv-volunteers-panel { overflow: hidden; }
+.vv-volunteers-panel-inner { padding-top: 18px; }
+.vv-vol-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 18px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (max-width: 800px) {
+  .vv-vol-list { grid-template-columns: 1fr; }
+}
+
+.vv-vol-inner {
+  --vol-tint: #ffe49a;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 5px 5px 0 var(--ink);
+  color: var(--ink);
+  transform: rotate(var(--tilt, -0.8deg));
+  transition: transform .28s cubic-bezier(.34, 1.56, .64, 1), box-shadow .28s ease;
+}
+.vv-vol--sky  { --vol-tint: #bfe0ff; }
+.vv-vol--sand { --vol-tint: #ffe49a; }
+.vv-vol--clay { --vol-tint: #ffb59d; }
+.vv-vol--rose { --vol-tint: #ffc9d9; }
+
+.vv-vol-inner:hover {
+  transform: rotate(0deg) translateY(-4px);
+  box-shadow: 9px 9px 0 var(--ink);
+}
+
+/* num chip sticker on the top edge, landing .sport-num-chip values */
+.vv-vol-chip {
+  position: absolute;
+  top: -12px;
+  left: 16px;
+  z-index: 2;
+  background: var(--canary);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font: 800 11px var(--font-display);
+  letter-spacing: .08em;
+  transform: rotate(-4deg);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+}
+
+.vv-vol-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--vol-tint);
+  color: var(--ink);
+  font: 800 19px var(--font-display);
+  letter-spacing: .02em;
+  transform: rotate(-4deg);
+  transition: transform .3s ease;
+}
+.vv-vol-inner:hover .vv-vol-avatar { transform: rotate(5deg) scale(1.06); }
+/* Sanity volunteer photos replace the initials circle when published */
+img.vv-vol-avatar { object-fit: cover; }
+
+.vv-vol-person { min-width: 0; }
+.vv-vol-person h3 {
+  margin: 0;
+  font: 800 18px/1.12 var(--font-display);
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+.vv-vol-person p { margin: 2px 0 0; }
+.vv-vol-person em {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--accent-text);
+}
+
+/* tappable phone pill, landing chip--format values */
+.vv-vol-phone {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 15px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bone);
+  font: 800 13.5px var(--font-display);
+  letter-spacing: .02em;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color .2s ease, color .2s ease, transform .2s ease;
+}
+.vv-vol-phone svg { color: var(--canary); transition: color .2s ease; }
+.vv-vol-phone:hover { background: var(--canary); color: var(--ink); transform: rotate(-1.5deg) translateY(-1px); }
+.vv-vol-phone:hover svg { color: var(--ink); }
+.vv-vol-phone:active { transform: translateY(1px); }
+
+/* ---------- ambient motion (site timings) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .vv-squad-inner:hover .vv-squad-art::before,
+  .vv-squad-inner.is-tilting .vv-squad-art::before { animation: vvBurstSpin 16s linear infinite; }
+}
+.vv-squad-art::before { will-change: transform; }
+@keyframes vvBurstSpin { to { transform: rotate(360deg); } }
+
+/* ---------- responsive (landing sport-card breakpoints) ---------- */
+
+@media (max-width: 700px) {
+  .vv-squads { grid-template-columns: 1fr; }
+  .vv-squad-art { padding: 22px 14px 18px; }
+  .vv-intro-side p { max-width: none; }
+}
+
+@media (max-width: 640px) {
+  .vv-squad-inner { border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); }
+  .vv-squad-inner:hover, .vv-squad-inner.is-tilting { box-shadow: 8px 8px 0 var(--ink); }
+  .vv-squad-art { padding: 24px 12px 20px; }
+  .vv-squad-info { padding: 16px 16px 16px; }
+  .vv-squad-info > h3 { font-size: 19px; }
+  .vv-num-chip { top: 9px; left: 9px; font-size: 10px; padding: 2px 8px; }
+  .vv-ghost-num { font-size: 52px; }
+  .vv-corner-star { top: 8px; right: 8px; width: 28px; height: 28px; font-size: 13px; }
+  .vv-squad-icon { width: 68px; height: 68px; }
+  .vv-empty { flex-wrap: wrap; }
+  .vv-vol-inner { flex-wrap: wrap; }
+  .vv-vol-phone { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-squad-inner, .vv-squad-icon, .vv-corner-star, .vv-person, .vv-expand-hint svg,
+  .vv-vol-inner, .vv-vol-avatar, .vv-vol-phone { transition: none; }
+}

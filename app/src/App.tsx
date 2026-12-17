@@ -1,10 +1,19 @@
 import { Suspense, lazy, useEffect } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import LandingPage from "./landing/LandingPage";
+import { VolunteerTransitionOverlay } from "./components/VolunteerTransition";
 import Login from "./pages/Login";
+import {
+  AppErrorBoundary,
+  BadRequestPage,
+  ForbiddenPage,
+  NotFoundPage,
+  ServerErrorPage,
+  UnauthorizedPage,
+} from "./pages/ErrorPages";
 import { AdminGuard, StudentGuard } from "./auth/session";
 /* Route-level code splitting: landing + login stay in the first paint,
    the student app / admin portal / sport pages load on navigation. */
@@ -18,6 +27,9 @@ const AdminTeamPage = lazy(() => import("./pages/Admin").then((m) => ({ default:
 const SportPage = lazy(() => import("./pages/SportPage"));
 const Gallery = lazy(() => import("./pages/Gallery"));
 const Volunteers = lazy(() => import("./pages/Volunteers"));
+/* Sanity dashboard (embedded Studio) — lazy so its weight only loads
+   when an editor opens /studio; sign-in is handled by Sanity itself. */
+const StudioPage = lazy(() => import("./pages/Studio"));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -79,12 +91,15 @@ export default function App() {
   useSmoothScroll();
   return (<>
     <ScrollToTop />
+    <VolunteerTransitionOverlay />
+    <AppErrorBoundary>
     <Suspense fallback={<div style={{ minHeight: "100svh", display: "grid", placeItems: "center", fontFamily: "var(--font-display)", fontWeight: 800 }} role="status">Loading…</div>}>
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/sport/:slug" element={<SportPage />} />
       <Route path="/gallery" element={<Gallery />} />
       <Route path="/volunteers" element={<Volunteers />} />
+      <Route path="/studio/*" element={<StudioPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/app" element={<StudentGuard><AppShell /></StudentGuard>}>
         <Route index element={<FeedPage />} />
@@ -94,8 +109,13 @@ export default function App() {
       </Route>
       <Route path="/admin/team/:id" element={<AdminGuard><AdminTeamPage /></AdminGuard>} />
       <Route path="/admin" element={<AdminGuard><AdminPage /></AdminGuard>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/400" element={<BadRequestPage />} />
+      <Route path="/401" element={<UnauthorizedPage />} />
+      <Route path="/403" element={<ForbiddenPage />} />
+      <Route path="/500" element={<ServerErrorPage />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
     </Suspense>
+    </AppErrorBoundary>
   </>);
 }

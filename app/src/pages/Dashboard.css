@@ -121,12 +121,13 @@
   border: 1.5px solid var(--hair-strong); border-radius: 12px; height: 52px;
   transition: border-color .16s ease, box-shadow .16s ease;
 }
-.shell .field .input:focus, .shell .field .select:focus {
+.shell .field .input:focus, .shell .field .select:focus,
+.authgate .field .input:focus, .authgate .field .select:focus {
   outline: none; border-color: var(--ink);
   box-shadow: 0 0 0 3px rgb(28 28 30 / .08); translate: none;
 }
 .shell .locked-box { border: 1.5px dashed var(--hair-strong); background: var(--soft); border-radius: 12px; color: var(--muted); height: 52px; }
-.shell .pwd-toggle-mini {
+.shell .pwd-toggle-mini, .authgate .pwd-toggle-mini {
   position: absolute; right: 8px; top: 50%; translate: 0 -50%;
   display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 13px;
   background: var(--soft); color: var(--ink);
@@ -134,8 +135,38 @@
   font: 700 12.5px var(--font-body); cursor: pointer;
   transition: background-color .16s ease, border-color .16s ease;
 }
-.shell .pwd-toggle-mini:hover { background: #fff; border-color: var(--ink); translate: 0 -50%; box-shadow: none; }
-.shell .pwd-mini-input { padding-right: 104px !important; }
+.shell .pwd-toggle-mini:hover, .authgate .pwd-toggle-mini:hover { background: #fff; border-color: var(--ink); translate: 0 -50%; box-shadow: none; }
+.shell .pwd-toggle-mini:focus-visible, .authgate .pwd-toggle-mini:focus-visible {
+  outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgb(28 28 30 / .08);
+}
+.shell .pwd-mini-input, .authgate .pwd-mini-input { padding-right: 104px !important; }
+
+/* ---------- profile page ---------- */
+.shell .profile-hero { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 22px; margin-bottom: 24px; }
+.shell .profile-hero-main { flex: 1 1 260px; min-width: 0; }
+.shell .profile-name {
+  font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1.15;
+  margin: 0; text-wrap: balance; overflow-wrap: anywhere;
+}
+.shell .profile-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.shell .profile-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  border: 1.5px solid var(--hair-strong); background: var(--soft);
+  font-size: 13px; font-weight: 700; color: var(--ink);
+}
+.shell .profile-chip--num { font-variant-numeric: tabular-nums; }
+.shell .profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+.shell .profile-grid > * { min-width: 0; }
+@media (max-width: 960px) {
+  .shell .profile-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.shell .profile-locked-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.shell .profile-locked-grid > * { min-width: 0; }
+.shell .locked-box { min-width: 0; overflow: hidden; }
+@media (max-width: 1240px) {
+  .shell .profile-locked-grid { grid-template-columns: 1fr; }
+}
+
 
 /* ---------- cards ---------- */
 .shell .card {
@@ -269,5 +300,5 @@
   .shell .search-pill, .shell .field .input, .shell .field .select,
   .shell .team-card, .shell .approve-btn, .shell .reject-btn,
   .shell .myteam-row, .shell .member-row, .shell .navitem,
-  .shell .pwd-toggle-mini { transition: none; }
+  .shell .pwd-toggle-mini, .authgate .pwd-toggle-mini { transition: none; }
 }

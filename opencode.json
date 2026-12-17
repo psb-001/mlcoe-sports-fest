@@ -13,6 +13,10 @@
           "--project-dir",
           "app"
         ]
+      },
+      "clerk": {
+        "type": "remote",
+        "url": "https://mcp.clerk.com/mcp"
       }
     }
   }

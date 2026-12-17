@@ -1,0 +1,7 @@
+# Copy to .dev.vars for LOCAL wrangler dev only (git-ignored). Never commit real values.
+# Production: use `wrangler secret put <NAME>` instead of vars for secrets.
+ENVIRONMENT=development
+ALLOW_DEV_AUTH=false
+CLERK_SECRET_KEY=
+CLERK_PUBLISHABLE_KEY=
+SEED_TOKEN=

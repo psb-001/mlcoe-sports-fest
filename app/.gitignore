@@ -8,6 +8,13 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+clerk-id-map.json
+clerk-link.sql
+.wrangler
 dist
 dist-ssr
 *.local

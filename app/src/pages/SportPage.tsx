@@ -19,8 +19,8 @@ interface SportMeta {
   img: string; color: string; rot: number; rules: string[];
 }
 const SPORT_META: Record<string, SportMeta> = {
-  football: { name: 'Football', tagline: 'The beautiful game', detail: '11-a-side', squad: 'Squad of 15', about: 'Full-pitch 11-a-side football - ninety minutes of pressing, passing moves and finishes in front of goal. Branch squads of fifteen battle through league rounds and knockouts to reach the final.', img: '/sports/football.webp', color: '#bfe0ff', rot: -3, rules: [
-    '11 players per side on the field; squads carry 15 for the fest.',
+  football: { name: 'Football', tagline: 'The beautiful game', detail: '7-a-side', squad: 'Squad of 12', about: 'Fast, short-format 7-a-side football - quick passing moves and finishes in front of goal. Branch squads of twelve battle through league rounds and knockouts to reach the final.', img: '/sports/football.webp', color: '#bfe0ff', rot: -3, rules: [
+    '7 players per side on the field; squads carry 12 for the fest.',
     'Score by getting the ball into the opposition goal - most goals at full time wins.',
     'No deliberate handball. Fouls give free-kicks; serious fouls can mean a red card.',
     'Standard laws apply, including offside in the attacking half.',

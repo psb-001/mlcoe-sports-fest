@@ -1,0 +1,91 @@
+/* Full-screen Volunteers route transition: five skewed poster panels wipe
+   across, a giant sticker word slams in with a star burst, the route swaps
+   underneath, then the panels peel away. Rendered once in App.tsx above
+   every route; driven by GSAP from VolunteerTransition.tsx. */
+
+.vt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.vt-panels {
+  position: absolute;
+  inset: -4% -10%;
+  display: flex;
+  transform: skewX(-6deg);
+}
+
+.vt-panel {
+  flex: 1 1 0;
+  clip-path: inset(0% 100% 0% 0%);
+  will-change: clip-path;
+}
+
+.vt-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.vt-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  opacity: 0;
+  clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+  will-change: transform, opacity;
+}
+
+.vt-wordwrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  pointer-events: none;
+}
+
+.vt-word {
+  opacity: 0;
+  font: 800 clamp(46px, 11vw, 150px)/0.95 var(--font-display);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--paper);
+  text-shadow:
+    0.045em 0.045em 0 var(--ink),
+    0.09em 0.09em 0 rgb(33 24 45 / .35);
+  will-change: transform, opacity;
+}
+
+.vt-word-star {
+  color: var(--canary);
+  font-size: 0.62em;
+  vertical-align: 0.32em;
+}
+
+.vt-sub {
+  opacity: 0;
+  padding: 9px 20px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--canary);
+  box-shadow: 4px 4px 0 var(--ink);
+  font: italic 700 clamp(17px, 2.6vw, 24px)/1 var(--font-accent);
+  color: var(--ink);
+  will-change: transform, opacity;
+}
+
+@media (max-width: 640px) {
+  .vt-word { font-size: clamp(38px, 12.5vw, 64px); }
+  .vt-star { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; }
+}

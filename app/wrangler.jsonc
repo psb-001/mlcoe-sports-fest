@@ -1,8 +1,26 @@
 {
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "mlcoe-sports-fest",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-12",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mlcoe-sports-fest",
+      "database_id": "7fcad498-c1a4-4524-bbf6-20c159851082",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ENVIRONMENT": "production"
   }
 }

@@ -160,11 +160,14 @@
 }
 .locked-box {
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   height: 52px;
   padding: 0 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   background: var(--soft);
   border: 1.5px dashed var(--hair-strong);
   border-radius: 12px;
@@ -577,6 +580,38 @@
   justify-content: flex-end;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+/* ---------- auth gate screens (temp-password popup, blocked, errors) ---------- */
+/* These screens replace the whole app (no sidebar shell), so they get
+   their own centered popup stage on the bone ground instead of being
+   squeezed into the dashboard column (.maincol). */
+.authgate {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding: 24px 16px;
+  background: var(--bone);
+  font-family: var(--font-body);
+  color: var(--ink);
+}
+.authgate > .card {
+  width: min(520px, 100%);
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.authgate-kicker {
+  margin: 0;
+  font: 800 12px var(--font-display);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+@media (max-width: 480px) {
+  .authgate { padding: 16px 12px; }
+  .authgate > .card { padding: 24px 20px; }
 }
 
 /* ---------- members & requests ---------- */

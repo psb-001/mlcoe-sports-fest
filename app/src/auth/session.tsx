@@ -1,52 +1,88 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useAuth, useClerk, useUser } from "@clerk/react";
 import { Check, Eye, EyeOff } from "lucide-react";
-import { api } from "../../convex/_generated/api";
-import type { Doc } from "../../convex/_generated/dataModel";
+import { useClerkConfigured } from "./clerkConfig";
+import { ForbiddenPage, ServerErrorPage, UnauthorizedPage } from "../pages/ErrorPages";
+import { ApiError, apiErrorMessage, apiMutate, bumpApiVersion } from "../api/client";
+import { useApiQueryState } from "../api/hooks";
+import type { MeProfile } from "../api/types";
 import "../pages/Dashboard.css";
 
-/** Current signed-in profile (placeholder until claimed). Inside a guard this is ready. */
-export function useMe(): Doc<"users"> | null | undefined {
-  const { isAuthenticated } = useConvexAuth();
-  return useQuery(api.users.getMe, isAuthenticated ? {} : "skip");
+/**
+ * Current signed-in profile from the Cloudflare Worker API (D1 student row
+ * linked to the Clerk identity). `undefined` = loading, `null` = signed out
+ * or not registered. Inside a guard this is ready.
+ * Only call this from components that mount inside the Clerk-configured
+ * branch (guards guarantee that — when unconfigured they render
+ * ClerkUnavailable instead of their children).
+ */
+export function useMe(): MeProfile | null | undefined {
+  const { isLoaded, isSignedIn } = useAuth();
+  const { data, notFound } = useApiQueryState<MeProfile>(isLoaded && isSignedIn ? "/api/me" : null);
+  if (!isLoaded) return undefined;
+  if (!isSignedIn) return null;
+  if (notFound) return null;
+  return data;
 }
 
+/** Worker/Clerk errors carry plain messages already; kept name for old call sites. */
 export function convexErrorMessage(e: unknown): string {
-  const data = (e as { data?: { message?: unknown } } | null)?.data?.message;
-  if (typeof data === "string" && data) return data;
-  if (e instanceof Error && e.message) {
-    // Convex wraps server errors; keep the readable tail.
-    const m = e.message.split("\n").filter(Boolean).pop() ?? e.message;
-    return m.replace(/^\[.*?\]\s*/, "").replace(/^Error:\s*/, "");
-  }
-  return "Something went wrong. Please try again.";
+  return apiErrorMessage(e);
 }
 
-export function changePasswordErrorMessage(err: {
-  error: string;
-  minimumLength?: number;
-  retryAfterMs?: number;
-}): string {
-  switch (err.error) {
+/** Map a Clerk password-change error (or Worker ApiError) to a friendly line.
+ *  `user.updatePassword()` THROWS (user.d.mts: Promise<UserResource>, no
+ *  {error} wrapper): FAPI failures throw ClerkAPIResponseError — own .code
+ *  is generic "api_response_error", real codes in .errors[].code — while
+ *  runtime errors carry their code on .code directly. Worker failures are
+ *  ApiError with the plain Worker message in .message. Check in that order;
+ *  never surface ClerkError.message raw (it embeds `(code="…")` + docs URL). */
+export function changePasswordErrorMessage(err: unknown): string {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const anyErr = err as any;
+  const listed = anyErr?.errors?.[0]?.code as string | undefined;
+  const direct = anyErr?.code as string | undefined;
+  const code: string | undefined =
+    listed ?? (direct && direct !== "api_response_error" ? direct : undefined) ?? anyErr?.error;
+  switch (code) {
+    case "form_password_incorrect":
     case "INVALID_CREDENTIALS":
       return "Current password is incorrect.";
+    case "form_password_length_too_short":
     case "PASSWORD_TOO_SHORT":
-      return `Password must be at least ${err.minimumLength ?? 10} characters.`;
+      return "Password must be at least 10 characters.";
+    case "form_password_length_too_long":
     case "PASSWORD_TOO_LONG":
       return "Password is too long.";
+    case "form_password_pwned":
+    case "form_password_too_common":
     case "PASSWORD_TOO_COMMON":
       return "That password is too common — pick a less obvious one.";
+    case "form_password_no_uppercase":
+    case "form_password_no_lowercase":
+    case "form_password_no_number":
+    case "form_password_no_special_char":
+    case "form_password_not_strong_enough":
+      return "That password doesn't meet the password rules — try a longer mix of letters, numbers and a symbol.";
+    case "form_password_has_surrounding_whitespace":
     case "PASSWORD_HAS_SURROUNDING_WHITESPACE":
       return "Password can't start or end with whitespace.";
-    case "RATE_LIMITED":
-      return `Too many attempts. Try again in ${Math.ceil((err.retryAfterMs ?? 60000) / 1000)} seconds.`;
+    case "reverification_needed":
+      return "A verification step is needed before the password can change. Please try again and complete it.";
+    case "reverification_cancelled":
+      return "Verification was cancelled. Please try again.";
     case "NOT_LOGGED_IN":
       return "Your session has ended. Please log in again.";
     default:
-      return "Password change failed. Please try again.";
+      break;
   }
+  if (err instanceof ApiError) return err.message;
+  const clerkMsg: string | undefined = anyErr?.errors?.[0]?.longMessage ?? anyErr?.longMessage;
+  if (clerkMsg) return clerkMsg;
+  if (anyErr instanceof Error && anyErr.message) return apiErrorMessage(anyErr);
+  if (typeof anyErr?.error === "string" && anyErr.error) return anyErr.error;
+  return "Password change failed. Please try again.";
 }
 
 function LoadingScreen() {
@@ -101,64 +137,107 @@ function PwdInput({
 
 /** Shown in place of the app until a temporary password is replaced. */
 function ForcePasswordChange() {
-  const username = useQuery(api.users.myUsername);
-  const changePassword = useMutation(api.auth.changePassword);
-  const complete = useMutation(api.users.completePasswordChange);
-  const { signOut } = useAuthActions();
+  const { user } = useUser();
+  const { signOut } = useClerk();
   const navigate = useNavigate();
   const [currentPassword, setCurrentPassword] = useState("");
+  // The user JUST signed in with the temporary password, so the session
+  // itself proves knowledge of it — normally we don't ask again. Only if
+  // Clerk demands re-verification do we reveal the current-password field.
+  const [needsCurrent, setNeedsCurrent] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // True once Clerk accepted the new password. If the Worker sync below then
+  // fails, a naive retry would re-submit the (now stale) temporary password
+  // as "current" and dead-end on "current password is incorrect" while D1
+  // still demands a change. Remember Clerk is done and retry only the sync.
+  const [clerkDone, setClerkDone] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (newPassword.length < 10) {
-      setError("New password must be at least 10 characters.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    setPending(true);
-    try {
-      const result = await changePassword({
-        currentPassword,
-        newPassword,
-        signOutOtherSessions: false,
-      });
-      if (!result.success) {
-        setError(changePasswordErrorMessage(result.userError));
+    if (!clerkDone) {
+      if (newPassword.length < 10) {
+        setError("New password must be at least 10 characters.");
         return;
       }
-      await complete({});
-      setCurrentPassword("");
+      if (newPassword !== confirmPassword) {
+        setError("Passwords do not match.");
+        return;
+      }
+      if (needsCurrent && !currentPassword) {
+        setError("Enter your temporary password to confirm.");
+        return;
+      }
+      if (!user) {
+        setError("Your session has ended. Please log in again.");
+        return;
+      }
+    }
+    setPending(true);
+    let done = clerkDone;
+    try {
+      if (!done) {
+        // Fresh login with the temporary password already proves knowledge
+        // of it, so Clerk normally accepts the new password on its own.
+        // signOutOfOtherSessions: true — this is a FORCED change off a shared
+        // temporary password; any other session still authenticated with that
+        // temp password must be ejected (the current session is retained).
+        await user!.updatePassword({
+          ...(needsCurrent ? { currentPassword } : {}),
+          newPassword,
+          signOutOfOtherSessions: true,
+        });
+        done = true;
+        setClerkDone(true);
+        setCurrentPassword("");
+      }
+      // Worker clears must_change_password in D1 (and verifies Clerk saw the
+      // change). Its cache bump re-runs /api/me, unmounting this screen —
+      // the setState calls in `finally` then land on an unmounted component,
+      // which React 18+ tolerates silently.
+      await apiMutate("/api/me/complete-password-change", {});
       setNewPassword("");
       setConfirmPassword("");
     } catch (err) {
-      setError(convexErrorMessage(err));
+      // Clerk rarely demands re-verification (e.g. stale session): reveal
+      // the current-password field then, and only then.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const code: string | undefined = (err as any)?.errors?.[0]?.code ?? (err as any)?.code;
+      if (!done && !needsCurrent && typeof code === "string" && (code.includes("reverif") || code === "form_password_incorrect")) {
+        setNeedsCurrent(true);
+        setError("One quick confirm — type your temporary password below, then press Change password again.");
+        return;
+      }
+      setError(
+        done
+          ? `Your sign-in password was changed, but finishing setup failed (${changePasswordErrorMessage(err)}). Press the button again to finish — no need to re-enter any password.`
+          : changePasswordErrorMessage(err),
+      );
     } finally {
       setPending(false);
     }
   };
 
   return (
-    <main className="maincol" style={{ maxWidth: 520, margin: "0 auto" }}>
+    <main className="authgate">
       <form className="card form-card" onSubmit={submit}>
+        <p className="authgate-kicker">✦ MLCOE Sports Fest</p>
         <div className="banner-volt" role="status">
           <span aria-hidden="true">⚠</span>
           <span>First login — change your temporary password to continue.</span>
         </div>
         <h2>Set your own password</h2>
         <p style={{ margin: "0 0 6px", color: "var(--muted)", lineHeight: 1.55 }}>
-          The organisers gave you a temporary password. Enter it once, choose your own
-          (10+ characters), and you&rsquo;re in.
+          You just signed in with the temporary password — now choose your own
+          (10+ characters) and you&rsquo;re in.
         </p>
-        <input type="hidden" name="username" value={username ?? ""} autoComplete="username" readOnly />
-        <PwdInput label="CURRENT (TEMPORARY) PASSWORD" value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" />
+        <input type="hidden" name="username" value={user?.username ?? ""} autoComplete="username" readOnly />
+        {needsCurrent ? (
+          <PwdInput label="CURRENT (TEMPORARY) PASSWORD" value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" />
+        ) : null}
         <PwdInput label="NEW PASSWORD" value={newPassword} onChange={setNewPassword} autoComplete="new-password" />
         <PwdInput label="CONFIRM NEW PASSWORD" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
         {error ? (
@@ -171,14 +250,14 @@ function ForcePasswordChange() {
             type="button"
             className="btn-o"
             onClick={async () => {
-              await signOut();
+              try { await signOut(); } catch { /* navigate anyway */ }
               navigate("/login", { replace: true });
             }}
           >
             Log out
           </button>
           <button className="btn-p" type="submit" disabled={pending}>
-            {pending ? "Changing…" : "Change password →"}
+            {pending ? "Changing…" : clerkDone ? "Finish setup →" : "Change password →"}
           </button>
         </div>
       </form>
@@ -186,32 +265,95 @@ function ForcePasswordChange() {
   );
 }
 
+/** 403 — signed in, but no seeded D1 row for this Clerk identity. */
 function BlockedScreen({ message }: { message: string }) {
-  const { signOut } = useAuthActions();
-  const navigate = useNavigate();
+  const { signOut } = useClerk();
   return (
-    <main className="maincol" style={{ maxWidth: 520, margin: "0 auto" }}>
-      <div className="card form-card" role="alert">
-        <h2>Account not registered</h2>
-        <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.55 }}>
-          {message} Accounts are created by the fest organisers before the fest —
-          there is no public sign-up.
+    <ForbiddenPage
+      message={`${message} Accounts are created by the fest organisers before the fest — there is no public sign-up.`}
+      onSignOut={async () => {
+        try { await signOut(); } catch { /* navigate anyway */ }
+      }}
+    />
+  );
+}
+
+/** Shown instead of login/protected areas until Clerk keys are configured.
+ *  The public website (landing, live scores) never shows this. */
+function ClerkUnavailable() {
+  return (
+    <main className="authgate">
+      <div className="card form-card" role="status">
+        <h2>Login is not configured yet</h2>
+        <p style={{ margin: "0 0 14px", color: "var(--muted)", lineHeight: 1.55 }}>
+          Sign-in needs Clerk keys. An organiser needs to run{" "}
+          <code>npx -y clerk@latest auth login</code> then{" "}
+          <code>npx -y clerk@latest env pull</code> once — the public website
+          and live scores work in the meantime.
         </p>
         <div className="btnrow-end">
-          <button
-            className="btn-p"
-            type="button"
-            onClick={async () => {
-              await signOut();
-              navigate("/login", { replace: true });
-            }}
-          >
-            <Check size={15} style={{ verticalAlign: "-2px" }} /> Back to login
-          </button>
+          <Link className="btn-p" to="/">
+            <Check size={15} style={{ verticalAlign: "-2px" }} /> Back to the fest site
+          </Link>
         </div>
       </div>
     </main>
   );
+}
+
+/** /api/me failed for a non-404 reason. 401 → UnauthorizedPage (session
+ *  expired; log in again). Anything else (network, 5xx) → ServerErrorPage
+ *  with retry. Previously this rendered LoadingScreen forever; retry
+ *  re-runs the query via the API-changed event every mounted
+ *  useApiQueryState listens to. */
+function GateError({ error }: { error: ApiError }) {
+  const { signOut } = useClerk();
+  if (error.status === 401) {
+    return (
+      <UnauthorizedPage
+        onSignOut={async () => {
+          try { await signOut(); } catch { /* navigate anyway */ }
+        }}
+      />
+    );
+  }
+  return (
+    <ServerErrorPage
+      message={`${error.message} Please check your connection and try again — if this keeps happening, contact the organisers desk.`}
+      onRetry={() => bumpApiVersion()}
+    />
+  );
+}
+
+function SessionGateWithClerk({
+  area,
+  children,
+}: {
+  area: "student" | "admin";
+  children: ReactNode;
+}) {
+  const { isLoaded, isSignedIn } = useAuth();
+  const { data: me, notFound, error } = useApiQueryState<MeProfile>(
+    isLoaded && isSignedIn ? "/api/me" : null,
+  );
+
+  if (!isLoaded || (isSignedIn && me === undefined && !notFound && !error)) {
+    return <LoadingScreen />;
+  }
+  if (!isSignedIn) {
+    return <Navigate to={area === "admin" ? "/login?role=admin" : "/login"} replace />;
+  }
+  if (notFound) {
+    return (
+      <BlockedScreen message="This account is not registered for the fest. Contact the organisers desk." />
+    );
+  }
+  if (error) return <GateError error={error} />;
+  if (!me) return <LoadingScreen />;
+  if (me.mustChangePassword) return <ForcePasswordChange />;
+  if (area === "student" && me.role === "admin") return <Navigate to="/admin" replace />;
+  if (area === "admin" && me.role !== "admin") return <Navigate to="/app" replace />;
+  return <>{children}</>;
 }
 
 function SessionGate({
@@ -221,40 +363,9 @@ function SessionGate({
   area: "student" | "admin";
   children: ReactNode;
 }) {
-  const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
-  const me = useQuery(api.users.getMe, isAuthenticated ? {} : "skip");
-  const claim = useMutation(api.users.claimMyProfile);
-  const [claimError, setClaimError] = useState<string | null>(null);
-  const claimAttempted = useRef(false);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      claimAttempted.current = false;
-      setClaimError(null);
-      return;
-    }
-    if (!me || me.isRegistered || claimAttempted.current) return;
-    claimAttempted.current = true;
-    claim({}).catch((e: unknown) => {
-      setClaimError(
-        convexErrorMessage(e) ||
-          "This email is not registered for the fest. Contact the organisers desk.",
-      );
-    });
-  }, [isAuthenticated, me, claim]);
-
-  if (authLoading) return <LoadingScreen />;
-  if (!isAuthenticated) {
-    return <Navigate to={area === "admin" ? "/login?role=admin" : "/login"} replace />;
-  }
-  if (me === undefined) return <LoadingScreen />;
-  if (me === null) return <Navigate to="/login" replace />;
-  if (claimError) return <BlockedScreen message={claimError} />;
-  if (!me.isRegistered) return <LoadingScreen />;
-  if (me.mustChangePassword) return <ForcePasswordChange />;
-  if (area === "student" && me.role === "admin") return <Navigate to="/admin" replace />;
-  if (area === "admin" && me.role !== "admin") return <Navigate to="/app" replace />;
-  return <>{children}</>;
+  const configured = useClerkConfigured();
+  if (!configured) return <ClerkUnavailable />;
+  return <SessionGateWithClerk area={area}>{children}</SessionGateWithClerk>;
 }
 
 export function StudentGuard({ children }: { children: ReactNode }) {
