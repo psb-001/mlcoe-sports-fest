@@ -1,31 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createShaderSky, type ShaderSkyController } from "./shader-sky";
 
-type NavigatorWithHints = Navigator & {
-  connection?: { saveData?: boolean };
-  deviceMemory?: number;
-};
-
-function shouldSkipWebGL(): boolean {
-  if (typeof window === "undefined") return true;
-  if (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(pointer: coarse)").matches
-  ) {
-    return true;
-  }
-  const nav = navigator as NavigatorWithHints;
-  if (nav.connection?.saveData === true) return true;
-  if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4) return true;
-  if (
-    typeof nav.hardwareConcurrency === "number" &&
-    nav.hardwareConcurrency <= 4
-  ) {
-    return true;
-  }
-  return false;
-}
-
 type Props = {
   /** When true the clouds freeze (speed 0); CSS loops are paused by the parent too. */
   paused?: boolean;
@@ -37,18 +12,17 @@ type Props = {
 /**
  * Dawn-sky WebGL canvas (23rd.dev Shader Sky engine).
  * Smoothly fades in over the parent CSS sky gradient right after the first
- * WebGL frame draws, skips WebGL entirely on touch/low-spec/save-data devices,
- * gracefully reveals the CSS fallback if WebGL context is lost, self-pauses
- * off-screen / during route transitions / in hidden tabs, and holds a still
- * frame under prefers-reduced-motion.
+ * WebGL frame draws on every device (with lightweight adaptive pixel budgets
+ * on mobile GPUs), gracefully reveals the CSS fallback if WebGL is unavailable
+ * or context is lost, self-pauses off-screen / during route transitions / in
+ * hidden tabs, and holds a still frame under prefers-reduced-motion.
  */
 export default function ShaderSkyCanvas({
   paused = false,
   disabled = false,
   className,
 }: Props) {
-  const [deviceSkipsWebGL] = useState(shouldSkipWebGL);
-  const skip = disabled || deviceSkipsWebGL;
+  const skip = disabled;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const skyRef = useRef<ShaderSkyController | null>(null);
@@ -63,8 +37,8 @@ export default function ShaderSkyCanvas({
     let sky: ShaderSkyController | null = null;
     let cancelled = false;
 
-    /* Defer engine creation gently so first paint and LCP settle first;
-       the parent's CSS sky gradient stands in seamlessly until WebGL fades in. */
+    /* Defer engine creation gently past the first paint so LCP settles first,
+       then fade the live WebGL volumetric clouds in cleanly. */
     const start = () => {
       if (cancelled) return;
       try {
@@ -105,9 +79,9 @@ export default function ShaderSkyCanvas({
     let idleId: number | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     if (ric) {
-      idleId = ric.call(window, start, { timeout: 600 });
+      idleId = ric.call(window, start, { timeout: 250 });
     } else {
-      timer = setTimeout(start, 220);
+      timer = setTimeout(start, 80);
     }
 
     return () => {

@@ -25,7 +25,11 @@
   padding: clamp(28px, 4vw, 48px);
   overflow: hidden;
   color: var(--white);
-  background: linear-gradient(180deg, var(--sky-zenith) 0%, var(--sky-mid) 58%, var(--sky-horizon) 100%);
+  background-color: var(--sky-mid);
+  background-image:
+    radial-gradient(36% 22% at 22% 68%, rgb(247 251 255 / 0.72) 0%, transparent 72%),
+    radial-gradient(32% 20% at 76% 36%, rgb(247 251 255 / 0.68) 0%, transparent 70%),
+    linear-gradient(180deg, var(--sky-zenith) 0%, var(--sky-mid) 58%, var(--sky-horizon) 100%);
 }
 .login-sky .sky-canvas { z-index: -1; }
 .login-sky-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; width: min(470px, 100%); margin-inline: auto; text-decoration: none; color: inherit; }
@@ -236,7 +240,7 @@
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   .login-page { flex-direction: column; }
-  .login-sky { position: static; height: auto; width: 100%; padding: 24px 22px 0; }
+  .login-sky { position: relative; top: auto; height: auto; width: 100%; padding: 24px 22px 0; }
   .login-sky-mid { padding-block: 18px; }
   .login-sky-crest { height: 100px; }
   .login-sky h1 { font-size: clamp(38px, 11vw, 52px); }

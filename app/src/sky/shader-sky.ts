@@ -273,14 +273,22 @@ void main() {
 `;
 
 function buildFragmentShader(lowQuality: boolean): string {
-  const precision = lowQuality ? "mediump" : "highp";
   const steps = lowQuality ? 22 : 30;
   const lightSteps = lowQuality ? 2 : 3;
-  return `precision ${precision} float;\n#define STEPS ${steps}\n#define LIGHT_STEPS ${lightSteps}\n${FRAG_BODY}`;
+  return [
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+    "precision highp float;",
+    "#else",
+    "precision mediump float;",
+    "#endif",
+    `#define STEPS ${steps}`,
+    `#define LIGHT_STEPS ${lightSteps}`,
+    FRAG_BODY,
+  ].join("\n");
 }
 
 const MAX_PIXELS_DESKTOP = 320_000;
-const MAX_PIXELS_MOBILE = 160_000;
+const MAX_PIXELS_MOBILE = 140_000;
 const NOISE_SIZE = 256;
 
 function isDev(): boolean {

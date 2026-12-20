@@ -102,21 +102,7 @@ export default function Login() {
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [disableSkyWebGL, setDisableSkyWebGL] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(max-width: 800px), (pointer: coarse)").matches
-      : true,
-  );
   const staleCleanupRef = useRef(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(max-width: 800px), (pointer: coarse)");
-    const onChange = () => setDisableSkyWebGL(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
 
   const {
     data: session,
@@ -304,7 +290,7 @@ export default function Login() {
   return (
     <div ref={root} className="login-page">
       <section className="login-sky" aria-label="MLCOE Sports Fest">
-        <ShaderSkyCanvas disabled={disableSkyWebGL} />
+        <ShaderSkyCanvas />
         <div className="login-sky-mid">
           <h1 className="visually-hidden">Your team is waiting</h1>
           <Link
