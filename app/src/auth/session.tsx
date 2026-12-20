@@ -1,9 +1,9 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { authClient } from "./client";
-import { apiErrorMessage } from "../api/client";
+import { ApiError, apiErrorMessage } from "../api/client";
 import { queryClient } from "../api/queryClient";
 import { useChangePasswordMutation, useMeQuery } from "../api/queries";
 import type { MeProfile } from "../api/types";
@@ -13,52 +13,169 @@ import { ForbiddenPage, ServerErrorPage, UnauthorizedPage } from "../pages/Error
 import "../styles/app.css";
 import "../pages/Dashboard.css";
 
+export { useMeQuery } from "../api/queries";
+
+let signOutInFlight: Promise<void> | null = null;
+
 /**
  * Signs out of Better Auth and wipes the entire TanStack Query cache so no
  * user data can bleed across sessions on a shared college device.
+ * Coalesces concurrent calls so rapid double-taps never fire duplicate requests.
  */
 export async function signOutGlobal(): Promise<void> {
-  try {
-    await authClient.signOut();
-  } catch {
-    /* already signed out or offline — clear local cache anyway */
+  if (signOutInFlight) {
+    return signOutInFlight;
   }
-  queryClient.clear();
+
+  signOutInFlight = (async () => {
+    try {
+      await authClient.signOut();
+    } catch {
+      /* already signed out or offline — clear local cache anyway */
+    }
+    queryClient.clear();
+  })().finally(() => {
+    signOutInFlight = null;
+  });
+
+  return signOutInFlight;
 }
 
 /**
  * Hook returning an async sign-out helper that clears auth + cache and
- * navigates to `redirectTo` (defaults to `/login`).
+ * navigates to `redirectTo` (defaults to `/login`). Guarded internally
+ * against rapid double-taps.
  */
 export function useSignOut(): (redirectTo?: string) => Promise<void> {
   const navigate = useNavigate();
+  const inFlightRef = useRef(false);
+
   return useCallback(
     async (redirectTo?: string) => {
-      await signOutGlobal();
-      navigate(redirectTo ?? "/login", { replace: true });
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      try {
+        await signOutGlobal();
+        navigate(redirectTo ?? "/login", { replace: true });
+      } finally {
+        inFlightRef.current = false;
+      }
     },
     [navigate],
   );
 }
 
+export interface MeState {
+  data: MeProfile | null | undefined;
+  isPending: boolean;
+  isError: boolean;
+  error: ApiError | Error | null;
+  refetch: () => Promise<unknown>;
+}
+
+/**
+ * Full session + `/api/me` state helper so pages can cleanly distinguish
+ * loading, signed-out, unregistered, and transient network/5xx errors
+ * (`{ data, isPending, isError, error, refetch }`).
+ */
+export function useMeState(enabled = true): MeState {
+  const {
+    data: session,
+    isPending: sessionPending,
+    error: sessionError,
+    refetch: refetchSession,
+  } = authClient.useSession();
+  const isSignedIn = Boolean(session?.user);
+  const meQuery = useMeQuery(enabled && isSignedIn);
+  const meRefetch = meQuery.refetch;
+
+  const refetch = useCallback(async () => {
+    if (sessionError || !isSignedIn) {
+      return refetchSession();
+    }
+    return meRefetch();
+  }, [sessionError, isSignedIn, refetchSession, meRefetch]);
+
+  if (!enabled) {
+    return {
+      data: undefined,
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch,
+    };
+  }
+
+  if (sessionPending) {
+    return {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      error: null,
+      refetch,
+    };
+  }
+
+  if (sessionError && !isSignedIn) {
+    return {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error:
+        sessionError instanceof Error
+          ? sessionError
+          : new Error(apiErrorMessage(sessionError)),
+      refetch,
+    };
+  }
+
+  if (!isSignedIn) {
+    return {
+      data: null,
+      isPending: false,
+      isError: false,
+      error: null,
+      refetch,
+    };
+  }
+
+  if (meQuery.error && (meQuery.error.status === 404 || meQuery.error.status === 409)) {
+    return {
+      data: null,
+      isPending: false,
+      isError: false,
+      error: meQuery.error,
+      refetch,
+    };
+  }
+
+  if (meQuery.error && !meQuery.data) {
+    return {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: meQuery.error,
+      refetch,
+    };
+  }
+
+  return {
+    data: meQuery.data ?? undefined,
+    isPending: meQuery.isPending && !meQuery.data,
+    isError: false,
+    error: null,
+    refetch,
+  };
+}
+
 /**
  * Current signed-in profile from the Cloudflare Worker API (`/api/me`).
- *  - `undefined`: auth session or profile query still loading
+ *  - `undefined`: auth session or profile query still loading (or transient error)
  *  - `null`: signed out, or no registered student row (404/409)
  *  - `MeProfile`: authenticated and loaded
  */
 export function useMe(enabled = true): MeProfile | null | undefined {
-  const { data: session, isPending: sessionPending } = authClient.useSession();
-  const isSignedIn = Boolean(session?.user);
-  const { data, error, isPending } = useMeQuery(enabled && isSignedIn);
-
-  if (!enabled || sessionPending) return undefined;
-  if (!isSignedIn) return null;
-  if (error && (error.status === 404 || error.status === 409)) return null;
-  // Transient 401 or network error while session reconciles — never misclassify as unregistered.
-  if (error) return undefined;
-  if (isPending) return undefined;
-  return data ?? undefined;
+  return useMeState(enabled).data;
 }
 
 function LoadingScreen() {
@@ -83,6 +200,7 @@ export function ForcePasswordChange({ username = "" }: { username?: string }) {
   const signOut = useSignOut();
   const changePassword = useChangePasswordMutation();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const {
     register,
@@ -108,6 +226,16 @@ export function ForcePasswordChange({ username = "" }: { username?: string }) {
       reset();
     } catch (err) {
       setServerError(apiErrorMessage(err));
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut("/login");
+    } finally {
+      setSigningOut(false);
     }
   };
 
@@ -158,11 +286,16 @@ export function ForcePasswordChange({ username = "" }: { username?: string }) {
           <button
             type="button"
             className="btn-o"
-            onClick={() => void signOut("/login")}
+            disabled={signingOut || changePassword.isPending}
+            onClick={() => void handleSignOut()}
           >
-            Log out
+            {signingOut ? "Logging out…" : "Log out"}
           </button>
-          <button className="btn-p" type="submit" disabled={changePassword.isPending}>
+          <button
+            className="btn-p"
+            type="submit"
+            disabled={signingOut || changePassword.isPending}
+          >
             {changePassword.isPending ? "Changing…" : "Change password →"}
           </button>
         </div>
@@ -188,12 +321,25 @@ function SessionGate({
   area: "student" | "admin";
   children: ReactNode;
 }) {
-  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const {
+    data: session,
+    isPending: sessionPending,
+    error: sessionError,
+    refetch: refetchSession,
+  } = authClient.useSession();
   const isSignedIn = Boolean(session?.user);
   const meQuery = useMeQuery(isSignedIn);
 
-  if (sessionPending || (isSignedIn && meQuery.isPending)) {
+  if (sessionPending || (isSignedIn && meQuery.isPending && !meQuery.data)) {
     return <LoadingScreen />;
+  }
+  if (sessionError && !isSignedIn) {
+    return (
+      <ServerErrorPage
+        message="Couldn't verify your session. Check your connection and try again."
+        onRetry={() => void refetchSession()}
+      />
+    );
   }
   if (!isSignedIn) {
     return <Navigate to={area === "admin" ? "/login?role=admin" : "/login"} replace />;
@@ -207,12 +353,14 @@ function SessionGate({
     if (meQuery.error.status === 401) {
       return <UnauthorizedPage onSignOut={signOutGlobal} />;
     }
-    return (
-      <ServerErrorPage
-        message={`${meQuery.error.message} Please check your connection and try again — if this keeps happening, contact the organisers desk.`}
-        onRetry={() => void meQuery.refetch()}
-      />
-    );
+    if (!meQuery.data) {
+      return (
+        <ServerErrorPage
+          message={`${meQuery.error.message} Please check your connection and try again — if this keeps happening, contact the organisers desk.`}
+          onRetry={() => void meQuery.refetch()}
+        />
+      );
+    }
   }
 
   const me = meQuery.data;

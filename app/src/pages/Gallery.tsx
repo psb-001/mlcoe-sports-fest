@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowLeftRight, Camera, X } from 'lucide-react';
 import { gsap, ScrollTrigger } from '../lib/motion';
 import { useLenis } from '../lib/SmoothScrollProvider';
 import { queryKeys } from '../api/queryClient';
+import { SPORTS, SPORT_ORDER } from '../data/sports';
 import SiteFooter from '../components/SiteFooter';
 import { VolunteerLink } from '../components/VolunteerTransition';
 import { fetchGalleryPhotos, isSanityConfigured, type GalleryPhoto } from '../sanity/client';
@@ -15,17 +16,14 @@ import './Gallery.css';
 // Until Sanity is connected (VITE_SANITY_PROJECT_ID, see SANITY.md) the
 // page keeps its "coming soon" poster-wall state.
 
-/* Archive categories shown as frames until photos land — colours and order
-   mirror the landing sports lineup (SPORT_ART_COLORS in LandingPage). */
-const SPORT_FRAMES: Array<[string, string]> = [
-  ['Football', '#bfe0ff'], ['Cricket', '#ffe49a'], ['Volleyball', '#ffb59d'], ['Kabaddi', '#ffc9d9'],
-  ['Kho-Kho', '#b9efd2'], ['Badminton', '#d9ccff'], ['Table Tennis', '#a8e6f5'], ['Chess', '#d8dbe8'],
-];
 const FRAME_TILTS = ['-1.6deg', '1.3deg', '-0.9deg', '1.8deg', '1.1deg', '-1.4deg', '1.6deg', '-1.1deg'];
+const PHOTOS_PAGE_SIZE = 24;
+const SPORT_ORDER_INDEX = new Map<string, number>(SPORT_ORDER.map((name, idx) => [name, idx]));
 
 export default function Gallery() {
   const [sport, setSport] = useState('All sports');
   const [year, setYear] = useState('All years');
+  const [visibleCount, setVisibleCount] = useState(PHOTOS_PAGE_SIZE);
   const [selected, setSelected] = useState<GalleryPhoto | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -45,7 +43,18 @@ export default function Gallery() {
 
   const loadingCms = isSanityConfigured && isLoading;
   const photos = useMemo(() => data ?? [], [data]);
-  const sports = useMemo(() => [...new Set(photos.map((photo) => photo.sport))].sort(), [photos]);
+  const sports = useMemo(
+    () =>
+      [...new Set(photos.map((photo) => photo.sport))].sort((a, b) => {
+        const ai = SPORT_ORDER_INDEX.get(a);
+        const bi = SPORT_ORDER_INDEX.get(b);
+        if (ai !== undefined && bi !== undefined) return ai - bi;
+        if (ai !== undefined) return -1;
+        if (bi !== undefined) return 1;
+        return a.localeCompare(b);
+      }),
+    [photos],
+  );
   const years = useMemo(
     () => [...new Set(photos.map((photo) => photo.year).filter(Boolean))].sort().reverse(),
     [photos],
@@ -59,20 +68,33 @@ export default function Gallery() {
       ),
     [photos, sport, year],
   );
+  const visiblePhotos = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount],
+  );
+  const remainingPhotos = Math.max(0, filtered.length - visiblePhotos.length);
 
-  /* Lightbox dialog open/close + Lenis scroll lock so background never scrolls behind the modal. */
+  /* Lightbox dialog open/close + body overflow & Lenis scroll lock.
+     Only locks/pauses when the lightbox actually opens, and only resumes
+     the Lenis instance that was paused by this lightbox. */
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (selected) {
-      if (!dialog.open) dialog.showModal();
-      lenis?.stop();
-    } else {
+    if (!selected) {
       if (dialog.open) dialog.close();
-      lenis?.start();
+      return;
     }
+
+    if (!dialog.open) dialog.showModal();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const pausedLenis = lenis;
+    pausedLenis?.stop();
+
     return () => {
-      lenis?.start();
+      document.body.style.overflow = prevOverflow;
+      pausedLenis?.start();
+      if (dialog.open) dialog.close();
     };
   }, [selected, lenis]);
 
@@ -89,12 +111,20 @@ export default function Gallery() {
       });
       return () => media.revert();
     }, root);
-    return () => ctx.revert();
+
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (active) ScrollTrigger.refresh();
+    });
+    return () => {
+      active = false;
+      ctx.revert();
+    };
   }, []);
 
   /* Content reveal (poster wall OR photo grid): runs once Sanity settles so
      ScrollTrigger attaches to the actual rendered DOM nodes instead of racing
-     the async fetch. Uses scoped `root.current` queries rather than global `document`. */
+     the async fetch. Caps GSAP stagger to the first 12 photo cards. */
   useEffect(() => {
     if (loadingCms || isError) return;
     const container = root.current;
@@ -119,15 +149,18 @@ export default function Gallery() {
         }
         const grid = container.querySelector('.gallery-grid');
         if (grid) {
-          gsap.from('.gallery-grid li', {
-            y: 36,
-            opacity: 0,
-            duration: 0.6,
-            stagger: 0.06,
-            ease: 'back.out(1.4)',
-            clearProps: 'transform,opacity',
-            scrollTrigger: { trigger: grid, start: 'top 85%', once: true },
-          });
+          const firstBatch = Array.from(grid.querySelectorAll<HTMLElement>('li')).slice(0, 12);
+          if (firstBatch.length) {
+            gsap.from(firstBatch, {
+              y: 36,
+              opacity: 0,
+              duration: 0.6,
+              stagger: 0.06,
+              ease: 'back.out(1.4)',
+              clearProps: 'transform,opacity',
+              scrollTrigger: { trigger: grid, start: 'top 85%', once: true },
+            });
+          }
         }
       });
       return () => media.revert();
@@ -143,7 +176,7 @@ export default function Gallery() {
   useEffect(() => {
     const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
     return () => cancelAnimationFrame(raf);
-  }, [filtered.length]);
+  }, [visiblePhotos.length]);
 
   return (
     <div ref={root} className="gallery-page">
@@ -191,56 +224,81 @@ export default function Gallery() {
             <div className="gallery-controls" aria-label="Filter gallery">
               <label>
                 Sport{' '}
-                <select value={sport} onChange={(event) => setSport(event.target.value)}>
+                <select
+                  value={sport}
+                  onChange={(event) => {
+                    setSport(event.target.value);
+                    setVisibleCount(PHOTOS_PAGE_SIZE);
+                  }}
+                >
                   <option>All sports</option>
                   {sports.map((item) => <option key={item}>{item}</option>)}
                 </select>
               </label>
               <label>
                 Year{' '}
-                <select value={year} onChange={(event) => setYear(event.target.value)}>
+                <select
+                  value={year}
+                  onChange={(event) => {
+                    setYear(event.target.value);
+                    setVisibleCount(PHOTOS_PAGE_SIZE);
+                  }}
+                >
                   <option>All years</option>
                   {years.map((item) => <option key={item}>{item}</option>)}
                 </select>
               </label>
               <span>{filtered.length} {filtered.length === 1 ? 'photo' : 'photos'}</span>
             </div>
-            {filtered.length ? (
-              <ul className="gallery-grid">
-                {filtered.map((photo) => (
-                  <li key={photo.id}>
-                    <figure className="gallery-card">
-                      <button
-                        type="button"
-                        className="gallery-photo"
-                        onClick={() => setSelected(photo)}
-                        aria-label={`View ${photo.alt}`}
-                      >
-                        <img
-                          src={photo.thumbSrc ?? photo.src}
-                          srcSet={
-                            photo.thumbSrc && photo.thumbSrc !== photo.src
-                              ? `${photo.thumbSrc} 640w, ${photo.src} 1200w`
-                              : undefined
-                          }
-                          sizes="(max-width: 800px) 46vw, 320px"
-                          width={photo.width}
-                          height={photo.height}
-                          alt={photo.alt}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                        <span className="gallery-sport-chip">{photo.sport}</span>
-                        <span className="gallery-corner-star" aria-hidden="true">✦</span>
-                      </button>
-                      <figcaption>
-                        <span>{photo.caption}</span>
-                        <span>{photo.year}</span>
-                      </figcaption>
-                    </figure>
-                  </li>
-                ))}
-              </ul>
+            {visiblePhotos.length ? (
+              <>
+                <ul className="gallery-grid">
+                  {visiblePhotos.map((photo) => (
+                    <li key={photo.id}>
+                      <figure className="gallery-card">
+                        <button
+                          type="button"
+                          className="gallery-photo"
+                          onClick={() => setSelected(photo)}
+                          aria-label={`View ${photo.alt}`}
+                        >
+                          <img
+                            src={photo.thumbSrc ?? photo.src}
+                            srcSet={
+                              photo.thumbSrc && photo.thumbSrc !== photo.src
+                                ? `${photo.thumbSrc} 640w, ${photo.src} 1200w`
+                                : undefined
+                            }
+                            sizes="(max-width: 800px) 46vw, 320px"
+                            width={photo.width}
+                            height={photo.height}
+                            alt={photo.alt}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                          <span className="gallery-sport-chip">{photo.sport}</span>
+                          <span className="gallery-corner-star" aria-hidden="true">✦</span>
+                        </button>
+                        <figcaption>
+                          <span>{photo.caption}</span>
+                          <span>{photo.year}</span>
+                        </figcaption>
+                      </figure>
+                    </li>
+                  ))}
+                </ul>
+                {remainingPhotos > 0 ? (
+                  <div className="gallery-load-more-wrap">
+                    <button
+                      type="button"
+                      className="gallery-load-more"
+                      onClick={() => setVisibleCount((c) => c + PHOTOS_PAGE_SIZE)}
+                    >
+                      Load more photos ({remainingPhotos} remaining)
+                    </button>
+                  </div>
+                ) : null}
+              </>
             ) : (
               <p className="gallery-no-results">No photos match these filters.</p>
             )}
@@ -248,15 +306,15 @@ export default function Gallery() {
         ) : (
           <section className="gallery-empty" aria-labelledby="gallery-empty-title">
             <div className="g-frames" aria-hidden="true">
-              {SPORT_FRAMES.map(([name, color], i) => (
-                <div className="g-frame" key={name}>
+              {SPORTS.map((item, i) => (
+                <div className="g-frame" key={item.slug}>
                   <figure className="g-frame-card" style={{ '--tilt': FRAME_TILTS[i % FRAME_TILTS.length] } as CSSProperties}>
-                    <div className="g-frame-art" style={{ backgroundColor: color }}>
-                      <span className="g-frame-num">{`0${i + 1}`}</span>
+                    <div className="g-frame-art" style={{ backgroundColor: item.color }}>
+                      <span className="g-frame-num">{item.number}</span>
                       <span className="g-frame-star">✦</span>
                       <span className="g-frame-icon"><Camera size={26} strokeWidth={1.8} /></span>
                     </div>
-                    <figcaption><strong>{name}</strong><span>Coming soon</span></figcaption>
+                    <figcaption><strong>{item.name}</strong><span>Coming soon</span></figcaption>
                   </figure>
                 </div>
               ))}

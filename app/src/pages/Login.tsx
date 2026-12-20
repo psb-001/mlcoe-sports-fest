@@ -102,12 +102,25 @@ export default function Login() {
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [disableSkyWebGL, setDisableSkyWebGL] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 800px), (pointer: coarse)").matches
+      : true,
+  );
   const staleCleanupRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 800px), (pointer: coarse)");
+    const onChange = () => setDisableSkyWebGL(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   const {
     data: session,
     isPending: sessionPending,
-    refetch: refetchSession,
   } = authClient.useSession();
   const me = useMe(!isAuthenticating && !authError);
 
@@ -145,7 +158,7 @@ export default function Login() {
   }, [role, drafts, getValues, setValue, clearErrors]);
 
   const pickRole = (next: LoginRole) => {
-    if (next === role) return;
+    if (isAuthenticating || next === role) return;
     const params = new URLSearchParams(searchParams);
     if (next === "admin") params.set("role", "admin");
     else params.delete("role");
@@ -183,6 +196,7 @@ export default function Login() {
   }, [isAuthenticating, authError, session, sessionPending, me, role, searchParams, navigate]);
 
   // Sticker-poster entrance animation (honours prefers-reduced-motion).
+  // Keep .login-card immediately visible (opacity: 1) so the form is usable at t = 0.
   useEffect(() => {
     const ctx = gsap.context(() => {
       const media = gsap.matchMedia();
@@ -194,8 +208,7 @@ export default function Login() {
             { y: 46, scale: 0.85, opacity: 0, duration: 0.75, ease: "back.out(1.6)" },
             "-=.45",
           )
-          .from(".login-back", { opacity: 0, x: 14, duration: 0.45 }, "-=.55")
-          .from(".login-card", { y: 28, opacity: 0, rotation: 1.5, duration: 0.7, ease: "back.out(1.4)" });
+          .from(".login-back", { opacity: 0, x: 14, duration: 0.45 }, "-=.55");
       });
       return () => media.revert();
     }, root);
@@ -240,9 +253,8 @@ export default function Login() {
       try {
         profile = await apiGet<MeProfile>("/api/me");
       } catch (err) {
-        await signOutGlobal();
-        await refetchSession();
         if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
+          await signOutGlobal();
           setAuthError(
             role === "admin"
               ? "This admin username is not registered for the fest. Please contact the organisers desk."
@@ -250,6 +262,8 @@ export default function Login() {
           );
           return;
         }
+        // Do NOT sign out on transient network/timeout/5xx errors; keep the session
+        // intact so retrying succeeds once campus Wi-Fi recovers.
         setAuthError(apiErrorMessage(err));
         return;
       }
@@ -257,21 +271,18 @@ export default function Login() {
       // Enforce the two-door role check before entering the app.
       if (role === "admin" && profile.role !== "admin") {
         await signOutGlobal();
-        await refetchSession();
         setAuthError("This is not an organiser admin account. Use the Student tab to continue.");
         return;
       }
       if (role === "student" && profile.role === "admin") {
         await signOutGlobal();
-        await refetchSession();
         setAuthError("This is an organiser admin account. Use the Admin tab to continue.");
         return;
       }
 
-      // Seed TanStack Query cache & ensure Better Auth session atom is hydrated before navigation.
+      // Seed TanStack Query cache; Better Auth's signIn already updates its session atom.
       // If profile.mustChangePassword is true, StudentGuard / AdminGuard intercepts with <ForcePasswordChange />.
       queryClient.setQueryData<MeProfile>(queryKeys.me, profile);
-      await refetchSession();
 
       if (profile.role === "admin") {
         navigate("/admin", { replace: true });
@@ -293,7 +304,7 @@ export default function Login() {
   return (
     <div ref={root} className="login-page">
       <section className="login-sky" aria-label="MLCOE Sports Fest">
-        <ShaderSkyCanvas />
+        <ShaderSkyCanvas disabled={disableSkyWebGL} />
         <div className="login-sky-mid">
           <h1 className="visually-hidden">Your team is waiting</h1>
           <Link
@@ -304,6 +315,8 @@ export default function Login() {
             <img
               className="login-sky-crest"
               src="/mes-logo.webp"
+              srcSet="/mes-logo-small.webp 256w, /mes-logo-medium.webp 384w, /mes-logo.webp 512w"
+              sizes="(max-width: 900px) 100px, 150px"
               alt="Maharashtra Education Society emblem"
               width={512}
               height={527}
@@ -313,6 +326,8 @@ export default function Login() {
           <img
             className="login-sky-sticker"
             src="/your-team-sticker.webp"
+            srcSet="/your-team-sticker-small.webp 560w, /your-team-sticker.webp 1100w"
+            sizes="(max-width: 900px) 90vw, 470px"
             alt="Your team is waiting"
             width={1100}
             height={550}
@@ -322,9 +337,12 @@ export default function Login() {
         <figure className="login-team-art" aria-hidden="true">
           <img
             src="/sports/team-lineup.webp"
+            srcSet="/sports/team-lineup-small.webp 560w, /sports/team-lineup.webp 1200w"
+            sizes="(max-width: 900px) 90vw, 470px"
             alt=""
             width={1200}
             height={800}
+            loading="lazy"
             decoding="async"
           />
         </figure>
@@ -341,6 +359,7 @@ export default function Login() {
                 type="button"
                 aria-pressed={role === "student"}
                 className="login-role-btn"
+                disabled={isAuthenticating}
                 onClick={() => pickRole("student")}
               >
                 <GraduationCap size={16} aria-hidden="true" /> Student
@@ -349,6 +368,7 @@ export default function Login() {
                 type="button"
                 aria-pressed={role === "admin"}
                 className="login-role-btn"
+                disabled={isAuthenticating}
                 onClick={() => pickRole("admin")}
               >
                 <ShieldCheck size={16} aria-hidden="true" /> Admin

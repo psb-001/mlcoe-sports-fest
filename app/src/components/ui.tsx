@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { Check, Clock, Home, Lock, LogOut, Plus, ShieldCheck, Trophy, User, Users } from "lucide-react";
 import type { TeamRelation } from "../api/types";
@@ -256,6 +256,7 @@ export interface NavUser {
   year: string;
   roll: string;
   phone?: string | null;
+  role?: "student" | "admin" | "scorer";
 }
 
 export function SideNav({
@@ -263,13 +264,27 @@ export function SideNav({
   user,
   myTeamId,
   pendingCount = 0,
+  role,
 }: {
   active: string;
   user: NavUser;
   myTeamId?: string | null;
   pendingCount?: number;
+  role?: "student" | "admin" | "scorer";
 }) {
   const signOut = useSignOut();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const effectiveRole = role ?? user.role ?? "student";
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      await signOut("/login");
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
 
   const item = (key: string, label: string, icon: ReactNode, badge?: string) => (
     <NavLink
@@ -319,13 +334,15 @@ export function SideNav({
           {item("my", "My Teams", <Trophy size={17} />, pendingCount > 0 ? String(pendingCount) : undefined)}
           {item("create", "Create a Team", <Plus size={17} />)}
           {item("profile", "Profile", <User size={17} />)}
-          <Link className="navitem nav-admin-locked" to="/admin">
-            <span className="nav-ic" aria-hidden="true">
-              <ShieldCheck size={17} />
-            </span>
-            <span style={{ flex: 1 }}>Admin Portal</span>
-            <small>organisers only</small>
-          </Link>
+          {effectiveRole === "admin" ? (
+            <Link className="navitem nav-admin-locked" to="/admin">
+              <span className="nav-ic" aria-hidden="true">
+                <ShieldCheck size={17} />
+              </span>
+              <span style={{ flex: 1 }}>Admin Portal</span>
+              <small>organisers only</small>
+            </Link>
+          ) : null}
         </nav>
       </div>
       <div className="usercard">
@@ -342,10 +359,11 @@ export function SideNav({
         <button
           type="button"
           className="logout"
-          onClick={() => void signOut("/login")}
+          disabled={isSigningOut}
+          onClick={() => void handleSignOut()}
           style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
         >
-          <LogOut size={13} aria-hidden="true" /> Log out →
+          <LogOut size={13} aria-hidden="true" /> {isSigningOut ? "Logging out…" : "Log out →"}
         </button>
       </div>
     </aside>

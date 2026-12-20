@@ -92,19 +92,21 @@ export function FixtureForm({
   const watchedSport = useWatch({ control, name: "sport" }) ?? DEFAULT_SPORT;
   const watchedStatus = useWatch({ control, name: "status" }) ?? "scheduled";
 
+  // Share the single cached `status: "all"` teams query with AdminPage (no duplicate D1 query).
   const {
     data: pickerData,
     isPending: teamsPending,
-    isPlaceholderData: teamsPlaceholder,
-  } = useAdminTeamsQuery({ sport: watchedSport });
+    isFetching: teamsFetching,
+    isError: teamsIsError,
+    error: teamsError,
+    refetch: refetchTeams,
+  } = useAdminTeamsQuery({ status: "all" });
 
-  /* Filter strictly by watchedSport so keepPreviousData never shows teams
-     from the previously selected sport during a sport transition. */
   const sportTeams = useMemo(
     () => (pickerData?.teams ?? []).filter((t) => t.sport === watchedSport),
     [pickerData?.teams, watchedSport],
   );
-  const teamsLoading = teamsPending || teamsPlaceholder;
+  const teamsLoading = teamsPending && !pickerData;
 
   const formatOptions = useMemo(() => {
     const base = formatsForSport(watchedSport);
@@ -231,8 +233,8 @@ export function FixtureForm({
     }
   };
 
-  const notEnoughTeams = !teamsLoading && sportTeams.length < 2;
-  const disableTeamPickers = !editingFixture && notEnoughTeams;
+  const notEnoughTeams = !teamsLoading && !teamsIsError && Boolean(pickerData) && sportTeams.length < 2;
+  const disableTeamPickers = !editingFixture && (notEnoughTeams || (teamsIsError && !pickerData));
 
   return (
     <form
@@ -491,6 +493,37 @@ export function FixtureForm({
             </span>
           ) : null}
         </label>
+
+        {teamsIsError ? (
+          <div
+            role="alert"
+            style={{
+              gridColumn: "1 / -1",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+              padding: "10px 14px",
+              border: "1.5px solid var(--danger)",
+              borderRadius: 12,
+              background: "#fdf0f0",
+            }}
+          >
+            <span style={{ color: "var(--danger)", fontWeight: 700, fontSize: 14 }}>
+              Couldn&rsquo;t load registered teams ({apiErrorMessage(teamsError)}).
+            </span>
+            <button
+              type="button"
+              className="btn-o"
+              style={{ height: 34, padding: "0 14px", fontSize: 13 }}
+              disabled={teamsFetching}
+              onClick={() => void refetchTeams()}
+            >
+              {teamsFetching ? "Retrying…" : "Retry"}
+            </button>
+          </div>
+        ) : null}
 
         {notEnoughTeams ? (
           <p className="note" role="status" style={{ gridColumn: "1 / -1" }}>

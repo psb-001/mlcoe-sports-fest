@@ -1,31 +1,33 @@
 // Shared types, errors, normalizers, and privacy-safe DTO mappers for the
 // Cloudflare Worker API (students/teams in D1 + Better Auth; live scores in Convex).
 
+import { HTTPException } from "hono/http-exception";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { StudentRow } from "./db/schema";
+
+export const PBKDF2_HASH_REGEX =
+  /^pbkdf2_sha256\$([1-9]\d{3,5})\$[A-Za-z0-9_-]{16,64}\$[A-Za-z0-9_-]{32,128}$/;
 
 export interface Env {
   DB: D1Database;
   ASSETS?: Fetcher;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
+  TRUSTED_ORIGINS?: string;
   SEED_TOKEN?: string;
   ENVIRONMENT?: string;
   ALLOW_DEV_AUTH?: string;
   SPORTS_STUDENT_TEMP_PASSWORD?: string;
   ADMIN_PASSWORD?: string;
   SCORER_PASSWORD?: string;
+  AUTH_ACCOUNT_LIMITER?: RateLimit;
+  AUTH_IP_LIMITER?: RateLimit;
+  PWD_CHANGE_LIMITER?: RateLimit;
+  WRITE_LIMITER?: RateLimit;
 }
 
-export class HttpError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-export function fail(status: number, message: string): never {
-  throw new HttpError(status, message);
+export function fail(status: ContentfulStatusCode, message: string): never {
+  throw new HTTPException(status, { message });
 }
 
 /** 32-char alphanumeric id — matches the URL shape the frontend expects. */
@@ -102,7 +104,9 @@ export function toApiUser(r: StudentRow): ApiUser {
 }
 
 /** Privacy-safe summary used everywhere students are shown to peers — no email/phone/prn. */
-export function publicSummary(r: StudentRow): PublicSummary {
+export function publicSummary(
+  r: Pick<StudentRow, "id" | "name" | "initials" | "branch" | "year" | "roll">,
+): PublicSummary {
   return {
     _id: r.id,
     name: r.name,
@@ -113,25 +117,57 @@ export function publicSummary(r: StudentRow): PublicSummary {
   };
 }
 
-export function sortStudents(rows: StudentRow[]): StudentRow[] {
+export function sortStudents<T extends Pick<StudentRow, "branch" | "roll" | "name">>(rows: T[]): T[] {
   return rows.sort((a, b) => {
     const br = a.branch.localeCompare(b.branch);
     if (br !== 0) return br;
-    const ra = Number(a.roll || 0);
-    const rb = Number(b.roll || 0);
-    if (ra !== rb) return ra - rb;
+    const rawA = a.roll.trim();
+    const rawB = b.roll.trim();
+    const ra = rawA === "" ? Number.NaN : Number(rawA);
+    const rb = rawB === "" ? Number.NaN : Number(rawB);
+    const aFinite = Number.isFinite(ra);
+    const bFinite = Number.isFinite(rb);
+    if (aFinite && bFinite && ra !== rb) return ra - rb;
+    if (aFinite !== bFinite) return aFinite ? -1 : 1;
+    if (rawA !== rawB) return rawA.localeCompare(rawB);
     return a.name.localeCompare(b.name);
   });
 }
 
+function collectErrorMessages(err: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = err;
+  for (let depth = 0; depth < 4 && current != null; depth++) {
+    parts.push(current instanceof Error ? current.message : String(current));
+    if (typeof current === "object" && "cause" in current) {
+      current = (current as { cause?: unknown }).cause;
+    } else {
+      break;
+    }
+  }
+  return parts.join(" | ");
+}
+
 /** True when a D1/SQLite error is a UNIQUE constraint violation. */
 export function isUniqueViolation(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err ?? "");
-  if (msg.includes("UNIQUE constraint failed")) return true;
-  const cause = err && typeof err === "object" && "cause" in err ? (err as { cause?: unknown }).cause : null;
-  if (cause) {
-    const causeMsg = cause instanceof Error ? cause.message : String(cause);
-    if (causeMsg.includes("UNIQUE constraint failed")) return true;
-  }
-  return false;
+  const msg = collectErrorMessages(err);
+  return msg.includes("UNIQUE constraint failed") || msg.includes("SQLITE_CONSTRAINT_UNIQUE");
+}
+
+/** True when a D1/SQLite error is a FOREIGN KEY constraint violation. */
+export function isForeignKeyViolation(err: unknown): boolean {
+  const msg = collectErrorMessages(err);
+  return (
+    msg.includes("FOREIGN KEY constraint failed") || msg.includes("SQLITE_CONSTRAINT_FOREIGNKEY")
+  );
+}
+
+/** True when Cloudflare D1/SQLite reports temporary lock/overload contention. */
+export function isD1BusyError(err: unknown): boolean {
+  const msg = collectErrorMessages(err);
+  return (
+    msg.includes("SQLITE_BUSY") ||
+    msg.includes("database is locked") ||
+    (msg.includes("D1_ERROR") && /overloaded|busy|locked|timeout|temporarily unavailable/i.test(msg))
+  );
 }

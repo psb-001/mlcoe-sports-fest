@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, Crown, Flag, Phone, Sparkles, Users, type Lucid
 import { gsap, ScrollTrigger, prefersReducedMotion, bindCachedPointerTilt } from '../lib/motion';
 import { useLenis } from '../lib/SmoothScrollProvider';
 import { queryKeys } from '../api/queryClient';
+import { getInitials } from '../data/sports';
 import SiteFooter from '../components/SiteFooter';
 import { VOLUNTEER_REVEAL_KEY } from '../components/VolunteerTransition';
 import { fetchVolunteers, isSanityConfigured, type VolunteerData } from '../sanity/client';
@@ -56,9 +57,6 @@ const GROUP_TEMPLATE: Array<Omit<TeamGroup, 'people'>> = [
 ];
 
 const STUDENT_TINTS: Volunteer['tint'][] = ['sand', 'sky', 'clay', 'rose'];
-
-const initials = (name: string) =>
-  name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
 const TILTS = ['-1.6deg', '1.3deg', '-0.9deg', '1.8deg'];
 
@@ -116,36 +114,34 @@ export default function Volunteers() {
     setStudentOpen((open) => !open);
   };
 
-  /* Clean opacity/transform stagger for volunteer rows when opening the CSS
-     Grid accordion; reduced-motion immediately syncs ScrollTrigger + Lenis. */
+  /* Clean GPU opacity/transform stagger for volunteer rows on open, plus
+     layout sync for ScrollTrigger + Lenis without grid-template-rows thrash. */
   useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+      lenis?.resize();
+    });
     const panel = panelRef.current;
-    if (!panel) return;
-    if (prefersReducedMotion()) {
-      const raf = requestAnimationFrame(() => {
-        ScrollTrigger.refresh();
-        lenis?.resize();
-      });
+    if (!panel || !studentOpen || prefersReducedMotion()) {
       return () => cancelAnimationFrame(raf);
     }
-    if (!studentOpen) return;
-    const items = panel.querySelectorAll<HTMLElement>('.vv-vol-row');
-    if (!items.length) return;
+    const items = Array.from(panel.querySelectorAll<HTMLElement>('.vv-vol-row')).slice(0, 12);
+    if (!items.length) return () => cancelAnimationFrame(raf);
     const tween = gsap.fromTo(
       items,
-      { y: 18, opacity: 0, scale: 0.96 },
+      { y: 14, opacity: 0, scale: 0.97 },
       {
         y: 0,
         opacity: 1,
         scale: 1,
-        duration: 0.45,
-        stagger: 0.055,
-        delay: 0.1,
-        ease: 'back.out(1.5)',
+        duration: 0.36,
+        stagger: 0.045,
+        ease: 'back.out(1.4)',
         clearProps: 'transform,opacity',
       },
     );
     return () => {
+      cancelAnimationFrame(raf);
       tween.kill();
     };
   }, [studentOpen, loadingCms, studentVolunteers.length, lenis]);
@@ -197,7 +193,15 @@ export default function Volunteers() {
       });
       return () => media.revert();
     }, root);
-    return () => ctx.revert();
+
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (active) ScrollTrigger.refresh();
+    });
+    return () => {
+      active = false;
+      ctx.revert();
+    };
   }, []);
 
   /* Squad card 3D pointer tilt via cached bounding rect helper (no per-frame
@@ -297,7 +301,7 @@ export default function Volunteers() {
                       />
                     ) : (
                       <span className="vv-person-photo vv-person-initials" aria-hidden="true">
-                        {initials(person.name)}
+                        {getInitials(person.name)}
                       </span>
                     )}
                     <h3>{person.name}</h3>
@@ -366,18 +370,8 @@ export default function Volunteers() {
                           aria-hidden={!studentOpen}
                           inert={!studentOpen}
                           onClick={(e) => e.stopPropagation()}
-                          onTransitionEnd={(e) => {
-                            if (
-                              e.target === e.currentTarget &&
-                              e.propertyName === 'grid-template-rows'
-                            ) {
-                              ScrollTrigger.refresh();
-                              lenis?.resize();
-                            }
-                          }}
                         >
-                          <div className="vv-volunteers-panel-clip">
-                            <div className="vv-volunteers-panel-inner">
+                          <div className="vv-volunteers-panel-inner">
                               {loadingCms ? (
                                 <div className="vv-empty" role="status">
                                   <span className="vv-empty-icon" aria-hidden="true"><Sparkles size={21} strokeWidth={1.8} /></span>
@@ -425,7 +419,7 @@ export default function Volunteers() {
                                             />
                                           ) : (
                                             <span className="vv-vol-avatar" aria-hidden="true">
-                                              {initials(volunteer.name)}
+                                              {getInitials(volunteer.name)}
                                             </span>
                                           )}
                                           <div className="vv-vol-person">
@@ -458,7 +452,6 @@ export default function Volunteers() {
                                   )}
                                 </ul>
                               )}
-                            </div>
                           </div>
                         </div>
                       </>

@@ -25,8 +25,15 @@ The wiring is already in the code; it just needs your Sanity project.
 2. In the same project go to **Datasets** → `production` → set
    privacy to **Public**. (The website reads published content without
    a token; never put a Sanity token in frontend code.)
-3. Add the values:
-   - Local dev: in `app/.env.local`
+3. **Add CORS origins (required for `/studio`):** go to
+   **sanity.io/manage** → **API** → **CORS origins** → click
+   **Add CORS origin** and add each origin where `/studio` will run,
+   with **Allow credentials** checked:
+   - Production domain: `https://<your-domain>` (e.g. `https://sports.mlcoe.edu`) — **Allow credentials** checked
+   - Local Vite dev: `http://localhost:5173` — **Allow credentials** checked
+   - Local Worker preview (optional): `http://localhost:8787` — **Allow credentials** checked
+4. Add the values:
+   - Local dev: in `app/.env.local` (copy from `app/.env.example`)
      ```
      VITE_SANITY_PROJECT_ID=<your-project-id>
      VITE_SANITY_DATASET=production
@@ -34,10 +41,10 @@ The wiring is already in the code; it just needs your Sanity project.
    - Production: set the same two variables in the Cloudflare build
      environment (Workers Builds → Settings → Build variables), then
      redeploy (`npm run deploy`). Vite bakes env vars in at build time.
-4. Visit **`/studio`** and sign in with your Sanity account. Invite
+5. Visit **`/studio`** and sign in with your Sanity account. Invite
    other editors under **Members** in sanity.io/manage.
 
-Until step 3 is done, `/studio` shows these instructions and the
+Until step 4 is done, `/studio` shows these instructions and the
 pages keep their current fallback state (gallery "coming soon"
 poster wall; the sample student-volunteer list). **That fallback is
 temporary by design** — the moment Sanity is connected, published CMS
@@ -74,6 +81,10 @@ blank unless the volunteer has agreed to publish their number.
   and redeploy — changing env vars needs a rebuild.
 - **Fetches fail with 403?** The dataset is probably still Private —
   set it to Public (step 2 above).
+- **`/studio` fails to sign in or shows a CORS error?** Confirm your
+  exact site origin (`https://<your-domain>` and/or `http://localhost:5173`)
+  is added under **sanity.io/manage → API → CORS origins** with
+  **Allow credentials** checked (step 3 above).
 - **`/studio` shows "not connected yet"?** Same env-var cause as
   above; the Studio component only renders once a Project ID exists.
 

@@ -245,3 +245,9 @@
   .login-sports-line { padding-bottom: 18px; font-size: 11px; white-space: normal; line-height: 1.9; }
   .login-form-col { padding: 26px 18px 44px; }
 }
+@media (max-width: 800px) {
+  .login-sky-logo,
+  .login-sky-sticker,
+  .login-sky-crest { filter: none; }
+  .login-team-art::before { animation: none; }
+}

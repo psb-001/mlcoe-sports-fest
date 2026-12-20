@@ -15,3 +15,11 @@ work.
 
 <!-- To turn this off, run npx convex ai-files disable. -->
 <!-- END:convex-agent-rules -->
+
+## Project Architecture
+
+This repository splits responsibilities cleanly across three backends — do **not** blur these boundaries:
+
+- **Cloudflare Worker + Hono + Drizzle ORM + Cloudflare D1 + Better Auth** (`app/worker/`, `app/migrations/`) own **all core application features**: authentication (`/api/auth/*`), sessions, forced first-login password rotation, per-account rate limiting, students, sport formats, branch-isolated teams, rosters, race-safe join requests, privacy redaction, and admin stats/recovery.
+- **Convex** (`app/convex/`) owns **ONLY `fixtures`** — realtime match schedules and live scores on `/sport/:slug` and `/admin` (public reads, writes gated via Better Auth RS256 JWKS JWT). Do not move auth, students, teams, or registrations into Convex.
+- **Sanity CMS** (`app/src/sanity/`) owns **editorial media ONLY**: gallery photos (`/gallery`) and volunteer profiles (`/volunteers`), managed via embedded Studio at `/studio`.

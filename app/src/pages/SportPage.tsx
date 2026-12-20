@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  Component,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ErrorInfo,
+  type ReactNode,
+} from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { api } from '../../convex/_generated/api';
-import { FixturesProvider, isConvexConfigured, useConvexConfigured } from '../auth/convexAuth';
+import { useConvexConfigured } from '../auth/convexAuth';
 import { gsap, ScrollTrigger, prefersReducedMotion, bindCachedPointerTilt } from '../lib/motion';
 import { useLenis } from '../lib/SmoothScrollProvider';
 import { SPORT_FORMATS, SPORT_META, formatFixtureDate, type SportMeta } from '../data/sports';
@@ -13,12 +21,289 @@ import './SportPage.css';
 
 type PublicFixture = FunctionReturnType<typeof api.fixtures.listPublicBySport>[number];
 
-function SportPageConvex({ meta, slug }: { meta: SportMeta; slug: string }) {
-  const fixturesData = useQuery(
-    api.fixtures.listPublicBySport,
-    meta ? { sport: meta.name } : 'skip',
+function shouldSkipIntro(): boolean {
+  if (prefersReducedMotion()) return true;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(max-width: 800px), (pointer: coarse)').matches;
+}
+
+interface FixturesBoundaryProps {
+  resetKey: string;
+  sportName: string;
+  children: ReactNode;
+}
+
+interface FixturesBoundaryState {
+  hasError: boolean;
+}
+
+class FixturesErrorBoundary extends Component<FixturesBoundaryProps, FixturesBoundaryState> {
+  state: FixturesBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): FixturesBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Live fixtures panel error:', error, info.componentStack);
+  }
+
+  componentDidUpdate(prevProps: FixturesBoundaryProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      // oxlint-disable-next-line react/no-did-update-set-state -- Standard ErrorBoundary reset on route slug change
+      this.setState({ hasError: false });
+    }
+  }
+
+  private handleRetry = () => {
+    this.setState({ hasError: false });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <section
+          id="live"
+          className="sportpage-section sportpage-section--tint"
+          aria-labelledby="sportpage-live-title"
+        >
+          <div className="section-wrap">
+            <div className="section-heading">
+              <div>
+                <p className="section-kicker">Live score / 02</p>
+                <h2 id="sportpage-live-title">
+                  Happening <em>now.</em>
+                </h2>
+              </div>
+              <p>Live scoreboard connection interrupted.</p>
+            </div>
+            <div className="sportpage-empty-state" role="alert">
+              <p className="sportpage-empty-title">Live scores are temporarily unavailable</p>
+              <p>
+                We couldn&rsquo;t connect to the {this.props.sportName} live scoreboard right now.
+                Match rules and sport details below remain available.
+              </p>
+              <div style={{ marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="sportpage-btn sportpage-btn--primary"
+                  onClick={this.handleRetry}
+                >
+                  Retry live scores
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function SportFixturesConnected({ meta }: { meta: SportMeta }) {
+  const fixturesData = useQuery(api.fixtures.listPublicBySport, { sport: meta.name });
+  return <SportFixturesSections meta={meta} fixturesData={fixturesData} />;
+}
+
+function SportFixturesSections({
+  meta,
+  fixturesData,
+}: {
+  meta: SportMeta;
+  fixturesData: PublicFixture[] | undefined;
+}) {
+  const lenis = useLenis();
+  const isConnecting = fixturesData === undefined;
+  const [slowSlug, setSlowSlug] = useState<string | null>(null);
+  const slowConnect = isConnecting && slowSlug === meta.slug;
+
+  useEffect(() => {
+    if (!isConnecting) return;
+    const timer = window.setTimeout(() => setSlowSlug(meta.slug), 8000);
+    return () => window.clearTimeout(timer);
+  }, [isConnecting, meta.slug]);
+
+  const sportFixtures = fixturesData ?? [];
+  const liveFixtures = sportFixtures.filter((f) => f.status === 'live');
+  const recentFixtures = sportFixtures.filter((f) => f.status === 'completed');
+  const upcomingFixtures = sportFixtures.filter((f) => f.status === 'scheduled');
+  const nextUp = upcomingFixtures[0];
+
+  /* Refresh ScrollTrigger whenever Convex fixtures load or change counts so
+     below-fold sections (Recent / Upcoming / Rules) never stay stuck invisible. */
+  const fixtureLayoutKey = fixturesData
+    ? `${liveFixtures.length}-${recentFixtures.length}-${upcomingFixtures.length}`
+    : 'loading';
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+      lenis?.resize();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [fixtureLayoutKey, lenis]);
+
+  return (
+    <>
+      {/* ================= LIVE SCORE ================= */}
+      <section id="live" className="sportpage-section sportpage-section--tint" aria-labelledby="sportpage-live-title">
+        <div className="section-wrap">
+          <div className="section-heading">
+            <div>
+              <p className="section-kicker">Live score / 02</p>
+              <h2 id="sportpage-live-title">Happening <em>now.</em></h2>
+            </div>
+            <p>Scores update live automatically as matches are played.</p>
+          </div>
+          {isConnecting ? (
+            <div className="sportpage-empty-state" role="status" aria-live="polite">
+              <p className="sportpage-empty-title">Connecting to live scoreboard…</p>
+              <p>
+                {slowConnect
+                  ? 'Taking a little longer on this network — live scores will appear automatically as soon as the connection settles.'
+                  : `Fetching live ${meta.name} scores and fixtures.`}
+              </p>
+            </div>
+          ) : liveFixtures.length > 0 ? (
+            <div className="sportpage-live-list">
+              {liveFixtures.map((fx) => (
+                <article className="sportpage-live-card" key={fx._id}>
+                  <div className="sportpage-live-top">
+                    <span className="sportpage-live-pill">
+                      <span className="sportpage-live-dot" aria-hidden="true" /> LIVE &middot; {fx.stage}
+                    </span>
+                    <span className="sportpage-live-venue">
+                      {formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}
+                    </span>
+                  </div>
+                  <div className="sportpage-live-score">
+                    <span className="sportpage-live-team">{fx.teamAName}</span>
+                    <span className="sportpage-live-nums">
+                      {fx.scoreA || '—'}
+                      <em>–</em>
+                      {fx.scoreB || '—'}
+                    </span>
+                    <span className="sportpage-live-team sportpage-live-team--right">{fx.teamBName}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="sportpage-empty-state">
+              <p className="sportpage-empty-title">No live {meta.name} match right now</p>
+              <p>
+                {nextUp ? (
+                  <>
+                    Next up: <b>{nextUp.teamAName} vs {nextUp.teamBName}</b> &middot;{' '}
+                    {formatFixtureDate(nextUp.date)} &middot; {nextUp.venue || 'Venue TBC'}.
+                  </>
+                ) : (
+                  'Fixtures are drawn once teams register — check Upcoming matches below.'
+                )}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ================= RECENT MATCHES ================= */}
+      <section id="recent" className="sportpage-section" aria-labelledby="sportpage-recent-title">
+        <div className="section-wrap">
+          <div className="section-heading">
+            <div>
+              <p className="section-kicker">Recent matches / 03</p>
+              <h2 id="sportpage-recent-title">Latest <em>results.</em></h2>
+            </div>
+            <p>Completed matches with final scores, newest first.</p>
+          </div>
+          {isConnecting ? (
+            <div className="sportpage-empty-state" role="status">
+              <p className="sportpage-empty-title">Connecting to live scoreboard…</p>
+              <p>Loading recent {meta.name} results.</p>
+            </div>
+          ) : recentFixtures.length > 0 ? (
+            <div className="sportpage-result-list">
+              {recentFixtures.map((fx) => {
+                const a = Number(fx.scoreA);
+                const b = Number(fx.scoreB);
+                const drawn = !fx.scoreA || !fx.scoreB || Number.isNaN(a) || Number.isNaN(b) || a === b;
+                const winner = drawn ? null : a > b ? fx.teamAName : fx.teamBName;
+                const loser = drawn ? null : a > b ? fx.teamBName : fx.teamAName;
+                return (
+                  <article className="sportpage-result-row" key={fx._id}>
+                    <span className="sportpage-result-date">{formatFixtureDate(fx.date)}</span>
+                    <p className="sportpage-result-teams">
+                      {drawn ? (
+                        <>{fx.teamAName} <em>drew</em> {fx.teamBName}</>
+                      ) : (
+                        <><b>{winner}</b> <em>def.</em> {loser}</>
+                      )}
+                      <span className="sportpage-result-score">
+                        {fx.scoreA || '—'}–{fx.scoreB || '—'}
+                      </span>
+                    </p>
+                    <span className="sportpage-result-venue">{fx.venue || 'Venue TBC'}</span>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="sportpage-empty-state">
+              <p className="sportpage-empty-title">No completed matches yet</p>
+              <p>Results land here as soon as {meta.name} matches are played.</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ================= UPCOMING MATCHES ================= */}
+      <section id="upcoming" className="sportpage-section sportpage-section--tint" aria-labelledby="sportpage-upcoming-title">
+        <div className="section-wrap">
+          <div className="section-heading">
+            <div>
+              <p className="section-kicker">Upcoming matches / 04</p>
+              <h2 id="sportpage-upcoming-title">Coming <em>up.</em></h2>
+            </div>
+            <p>Scheduled fixtures - dates and venues are confirmed by the organisers in Match Control.</p>
+          </div>
+          {isConnecting ? (
+            <div className="sportpage-empty-state" role="status">
+              <p className="sportpage-empty-title">Connecting to live scoreboard…</p>
+              <p>Loading upcoming {meta.name} fixtures.</p>
+            </div>
+          ) : upcomingFixtures.length > 0 ? (
+            <div className="sportpage-upcoming-list">
+              {upcomingFixtures.map((fx) => {
+                const fmt = SPORT_FORMATS.find((f) => f.code === fx.formatCode);
+                return (
+                  <article className="sportpage-upcoming-row" key={fx._id}>
+                    <span
+                      className="pill pill-sport"
+                      style={{ background: fmt ? `var(${fmt.tintVar})` : 'var(--bone)' }}
+                    >
+                      {fx.stage.toUpperCase()}
+                    </span>
+                    <p className="sportpage-upcoming-teams">
+                      {fx.teamAName} <em>vs</em> {fx.teamBName}
+                    </p>
+                    <span className="sportpage-upcoming-meta">
+                      {formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}
+                    </span>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="sportpage-empty-state">
+              <p className="sportpage-empty-title">Nothing scheduled yet</p>
+              <p>Upcoming {meta.name} fixtures will appear here once organisers draw the match-ups.</p>
+            </div>
+          )}
+        </div>
+      </section>
+    </>
   );
-  return <SportPageView meta={meta} slug={slug} fixturesData={fixturesData} />;
 }
 
 export default function SportPage() {
@@ -27,37 +312,30 @@ export default function SportPage() {
   const hasConvexProvider = useConvexConfigured();
 
   if (!meta) return <Navigate to="/" replace />;
-  if (hasConvexProvider) return <SportPageConvex meta={meta} slug={slug} />;
-  if (isConvexConfigured) {
-    return (
-      <FixturesProvider>
-        <SportPageConvex meta={meta} slug={slug} />
-      </FixturesProvider>
-    );
-  }
-  return <SportPageView meta={meta} slug={slug} fixturesData={[]} />;
+  return <SportPageView meta={meta} slug={slug} hasConvexProvider={hasConvexProvider} />;
 }
 
 function SportPageView({
   meta,
   slug,
-  fixturesData,
+  hasConvexProvider,
 }: {
   meta: SportMeta;
   slug: string;
-  fixturesData: PublicFixture[] | undefined;
+  hasConvexProvider: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const lenis = useLenis();
-  /* Full-screen intro animation plays per sport, then curtains away. */
-  const [reduceMotion] = useState(() => prefersReducedMotion());
-  const [introGone, setIntroGone] = useState(reduceMotion);
+  /* Full-screen intro animation plays per sport on desktop, skipped on mobile/coarse
+     and reduced-motion so students opening /sport/:slug see live scores immediately. */
+  const [skipIntro] = useState(shouldSkipIntro);
+  const [introGone, setIntroGone] = useState(skipIntro);
   const [prevSlug, setPrevSlug] = useState(slug);
   if (slug !== prevSlug) {
     setPrevSlug(slug);
-    if (!reduceMotion) setIntroGone(false);
+    if (!skipIntro) setIntroGone(false);
   }
   const introTlRef = useRef<gsap.core.Timeline | null>(null);
+  const heroTlRef = useRef<gsap.core.Timeline | null>(null);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -71,19 +349,27 @@ function SportPageView({
     const ctx = gsap.context(() => {
       const media = gsap.matchMedia();
       media.add('(prefers-reduced-motion: no-preference)', () => {
-        const intro = gsap.timeline({
-          defaults: { ease: 'power3.out' },
-          onComplete: () => setIntroGone(true),
-        });
-        introTlRef.current = intro;
-        intro
-          .from('.sportpage-intro-img', { x: -120, rotation: -14, opacity: 0, scale: 0.7, duration: 0.55, ease: 'back.out(1.6)' })
-          .from('.sportpage-intro-name span', { y: 90, opacity: 0, rotation: 8, stagger: 0.045, duration: 0.5, ease: 'back.out(2)' }, '-=.25')
-          .from('.sportpage-intro-tag', { y: 16, opacity: 0, duration: 0.35 }, '-=.3')
-          .to('.sportpage-intro-inner', { y: -30, opacity: 0, duration: 0.3, ease: 'power2.in' }, '+=.35')
-          .to('.sportpage-intro', { yPercent: -100, duration: 0.65, ease: 'power4.inOut' }, '-=.1');
+        if (!skipIntro) {
+          const intro = gsap.timeline({
+            defaults: { ease: 'power3.out' },
+            onComplete: () => setIntroGone(true),
+          });
+          introTlRef.current = intro;
+          intro
+            .from('.sportpage-intro-img', { x: -120, rotation: -14, opacity: 0, scale: 0.7, duration: 0.55, ease: 'back.out(1.6)' })
+            .from('.sportpage-intro-name span', { y: 90, opacity: 0, rotation: 8, stagger: 0.045, duration: 0.5, ease: 'back.out(2)' }, '-=.25')
+            .from('.sportpage-intro-tag', { y: 16, opacity: 0, duration: 0.35 }, '-=.3')
+            .to('.sportpage-intro-inner', { y: -30, opacity: 0, duration: 0.3, ease: 'power2.in' }, '+=.35')
+            .to('.sportpage-intro', { yPercent: -100, duration: 0.65, ease: 'power4.inOut' }, '-=.1');
+        } else {
+          introTlRef.current = null;
+        }
 
-        const hero = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 1.15 });
+        const hero = gsap.timeline({
+          defaults: { ease: 'power3.out' },
+          delay: skipIntro ? 0 : 1.15,
+        });
+        heroTlRef.current = hero;
         hero
           .from('.sportpage-topbar > *', { y: -16, opacity: 0, stagger: 0.08, duration: 0.5 })
           .from('.sportpage-stagger', { y: 34, opacity: 0, stagger: 0.09, duration: 0.7 }, '-=.2')
@@ -118,7 +404,11 @@ function SportPageView({
           );
         }
       });
-      return () => media.revert();
+      return () => {
+        introTlRef.current = null;
+        heroTlRef.current = null;
+        media.revert();
+      };
     }, root);
 
     ScrollTrigger.refresh();
@@ -126,20 +416,29 @@ function SportPageView({
     document.fonts?.ready.then(() => {
       if (active) ScrollTrigger.refresh();
     });
-    const fallback = window.setTimeout(() => setIntroGone(true), 3000);
+    const fallback = skipIntro ? undefined : window.setTimeout(() => setIntroGone(true), 3000);
     return () => {
       active = false;
-      window.clearTimeout(fallback);
+      if (fallback !== undefined) window.clearTimeout(fallback);
       ctx.revert();
     };
-  }, [meta]);
+  }, [meta, skipIntro]);
+
+  /* Pause all continuous hero animations when scrolled down to #live / #rules. */
+  useEffect(() => {
+    const heroEl = root.current?.querySelector<HTMLElement>('.sportpage-hero');
+    if (!heroEl || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => {
+      heroEl.classList.toggle('is-offscreen', !entry?.isIntersecting);
+    });
+    io.observe(heroEl);
+    return () => {
+      io.disconnect();
+      heroEl.classList.remove('is-offscreen');
+    };
+  }, [meta.slug]);
 
   const formats = SPORT_FORMATS.filter((f) => f.sport === meta.name);
-  const sportFixtures = fixturesData ?? [];
-  const liveFixtures = sportFixtures.filter((f) => f.status === 'live');
-  const recentFixtures = sportFixtures.filter((f) => f.status === 'completed');
-  const upcomingFixtures = sportFixtures.filter((f) => f.status === 'scheduled');
-  const nextUp = upcomingFixtures[0];
   const categories =
     formats.length > 1
       ? formats.map((f) => f.label.replace(`${meta.name} · `, '')).join(' · ')
@@ -150,19 +449,11 @@ function SportPageView({
   const smallSportImg = meta.img.replace('.webp', '-small.webp');
   const sportSrcSet = `${smallSportImg} 400w, ${meta.img} 800w`;
 
-  /* Refresh ScrollTrigger whenever Convex fixtures load or change counts so
-     below-fold sections (Recent / Upcoming / Rules) never stay stuck invisible. */
-  const fixtureLayoutKey = fixturesData
-    ? `${liveFixtures.length}-${recentFixtures.length}-${upcomingFixtures.length}`
-    : 'loading';
-
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      ScrollTrigger.refresh();
-      lenis?.resize();
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [fixtureLayoutKey, lenis]);
+  const handleSkipIntro = () => {
+    introTlRef.current?.progress(1);
+    heroTlRef.current?.progress(1);
+    setIntroGone(true);
+  };
 
   return (
     <div ref={root} id="top" className="sportpage">
@@ -173,7 +464,7 @@ function SportPageView({
           className="sportpage-intro"
           style={{ '--sp-tint': meta.color } as CSSProperties}
           aria-hidden="true"
-          onClick={() => introTlRef.current?.progress(1)}
+          onClick={handleSkipIntro}
         >
           <div className="sportpage-intro-burst" />
           <div className="sportpage-intro-inner">
@@ -318,143 +609,14 @@ function SportPageView({
           </div>
         </section>
 
-        {/* ================= LIVE SCORE ================= */}
-        <section id="live" className="sportpage-section sportpage-section--tint" aria-labelledby="sportpage-live-title">
-          <div className="section-wrap">
-            <div className="section-heading">
-              <div>
-                <p className="section-kicker">Live score / 02</p>
-                <h2 id="sportpage-live-title">Happening <em>now.</em></h2>
-              </div>
-              <p>Scores update live automatically as matches are played.</p>
-            </div>
-            {liveFixtures.length > 0 ? (
-              <div className="sportpage-live-list">
-                {liveFixtures.map((fx) => (
-                  <article className="sportpage-live-card reveal-item" key={fx._id}>
-                    <div className="sportpage-live-top">
-                      <span className="sportpage-live-pill">
-                        <span className="sportpage-live-dot" aria-hidden="true" /> LIVE &middot; {fx.stage}
-                      </span>
-                      <span className="sportpage-live-venue">
-                        {formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}
-                      </span>
-                    </div>
-                    <div className="sportpage-live-score">
-                      <span className="sportpage-live-team">{fx.teamAName}</span>
-                      <span className="sportpage-live-nums">
-                        {fx.scoreA || '—'}
-                        <em>–</em>
-                        {fx.scoreB || '—'}
-                      </span>
-                      <span className="sportpage-live-team sportpage-live-team--right">{fx.teamBName}</span>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="sportpage-empty-state reveal-item">
-                <p className="sportpage-empty-title">No live {meta.name} match right now</p>
-                <p>
-                  {nextUp ? (
-                    <>
-                      Next up: <b>{nextUp.teamAName} vs {nextUp.teamBName}</b> &middot;{' '}
-                      {formatFixtureDate(nextUp.date)} &middot; {nextUp.venue || 'Venue TBC'}.
-                    </>
-                  ) : (
-                    'Fixtures are drawn once teams register — check Upcoming matches below.'
-                  )}
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ================= RECENT MATCHES ================= */}
-        <section id="recent" className="sportpage-section" aria-labelledby="sportpage-recent-title">
-          <div className="section-wrap">
-            <div className="section-heading">
-              <div>
-                <p className="section-kicker">Recent matches / 03</p>
-                <h2 id="sportpage-recent-title">Latest <em>results.</em></h2>
-              </div>
-              <p>Completed matches with final scores, newest first.</p>
-            </div>
-            {recentFixtures.length > 0 ? (
-              <div className="sportpage-result-list">
-                {recentFixtures.map((fx) => {
-                  const a = Number(fx.scoreA);
-                  const b = Number(fx.scoreB);
-                  const drawn = !fx.scoreA || !fx.scoreB || Number.isNaN(a) || Number.isNaN(b) || a === b;
-                  const winner = drawn ? null : a > b ? fx.teamAName : fx.teamBName;
-                  const loser = drawn ? null : a > b ? fx.teamBName : fx.teamAName;
-                  return (
-                    <article className="sportpage-result-row reveal-item" key={fx._id}>
-                      <span className="sportpage-result-date">{formatFixtureDate(fx.date)}</span>
-                      <p className="sportpage-result-teams">
-                        {drawn ? (
-                          <>{fx.teamAName} <em>drew</em> {fx.teamBName}</>
-                        ) : (
-                          <><b>{winner}</b> <em>def.</em> {loser}</>
-                        )}
-                        <span className="sportpage-result-score">
-                          {fx.scoreA || '—'}–{fx.scoreB || '—'}
-                        </span>
-                      </p>
-                      <span className="sportpage-result-venue">{fx.venue || 'Venue TBC'}</span>
-                    </article>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="sportpage-empty-state reveal-item">
-                <p className="sportpage-empty-title">No completed matches yet</p>
-                <p>Results land here as soon as {meta.name} matches are played.</p>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ================= UPCOMING MATCHES ================= */}
-        <section id="upcoming" className="sportpage-section sportpage-section--tint" aria-labelledby="sportpage-upcoming-title">
-          <div className="section-wrap">
-            <div className="section-heading">
-              <div>
-                <p className="section-kicker">Upcoming matches / 04</p>
-                <h2 id="sportpage-upcoming-title">Coming <em>up.</em></h2>
-              </div>
-              <p>Scheduled fixtures - dates and venues are confirmed by the organisers in Match Control.</p>
-            </div>
-            {upcomingFixtures.length > 0 ? (
-              <div className="sportpage-upcoming-list">
-                {upcomingFixtures.map((fx) => {
-                  const fmt = SPORT_FORMATS.find((f) => f.code === fx.formatCode);
-                  return (
-                    <article className="sportpage-upcoming-row reveal-item" key={fx._id}>
-                      <span
-                        className="pill pill-sport"
-                        style={{ background: fmt ? `var(${fmt.tintVar})` : 'var(--bone)' }}
-                      >
-                        {fx.stage.toUpperCase()}
-                      </span>
-                      <p className="sportpage-upcoming-teams">
-                        {fx.teamAName} <em>vs</em> {fx.teamBName}
-                      </p>
-                      <span className="sportpage-upcoming-meta">
-                        {formatFixtureDate(fx.date)} &middot; {fx.venue || 'Venue TBC'}
-                      </span>
-                    </article>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="sportpage-empty-state reveal-item">
-                <p className="sportpage-empty-title">Nothing scheduled yet</p>
-                <p>Upcoming {meta.name} fixtures will appear here once organisers draw the match-ups.</p>
-              </div>
-            )}
-          </div>
-        </section>
+        {/* ================= LIVE / RECENT / UPCOMING FIXTURES ================= */}
+        <FixturesErrorBoundary resetKey={slug} sportName={meta.name}>
+          {hasConvexProvider ? (
+            <SportFixturesConnected meta={meta} />
+          ) : (
+            <SportFixturesSections meta={meta} fixturesData={[]} />
+          )}
+        </FixturesErrorBoundary>
 
         {/* ================= RULES ================= */}
         <section className="sportpage-section" aria-labelledby="sportpage-rules-title">

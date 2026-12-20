@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Info } from "lucide-react";
+import { apiErrorMessage } from "../../api/client";
 import { useSendJoinRequestMutation, useTeamFeedQuery } from "../../api/queries";
 import { useMe } from "../../auth/session";
 import { BtnP, TeamCard } from "../../components/ui";
@@ -8,29 +9,65 @@ import { SPORT_FILTERS } from "../../data/sports";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 
 const VALID_SPORT_FILTERS: readonly string[] = SPORT_FILTERS;
+const FEED_PAGE_SIZE = 24;
+
+function resolveSportParam(raw: string | null): string {
+  return raw && VALID_SPORT_FILTERS.includes(raw) ? raw : "All sports";
+}
 
 export function FeedPage() {
   const me = useMe();
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, 220);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [sport, setSport] = useState<string>(() => {
-    const s = searchParams.get("sport");
-    return s && VALID_SPORT_FILTERS.includes(s) ? s : "All sports";
-  });
+  const sport = resolveSportParam(searchParams.get("sport"));
+  const filterKey = `${sport}|${debouncedQuery}`;
+  const [pageState, setPageState] = useState<{ key: string; count: number }>(() => ({
+    key: filterKey,
+    count: FEED_PAGE_SIZE,
+  }));
+  const visibleCount = pageState.key === filterKey ? pageState.count : FEED_PAGE_SIZE;
 
-  const { data, isPending, isPlaceholderData, error } = useTeamFeedQuery({
-    sport,
-    search: debouncedQuery,
-  });
+  // Single cached branch feed query; filter locally in useMemo for instant chip/search switches.
+  const { data, isPending, isFetching, isError, error, refetch } = useTeamFeedQuery();
   const sendJoin = useSendJoinRequestMutation();
-  const joiningId = sendJoin.isPending ? (sendJoin.variables ?? null) : null;
+
+  const pendingRef = useRef<Set<string>>(new Set());
+  const [pendingTeamIds, setPendingTeamIds] = useState<Set<string>>(() => new Set());
 
   const handleJoin = (teamId: string) => {
-    sendJoin.mutate(teamId);
+    if (pendingRef.current.has(teamId)) return;
+    pendingRef.current.add(teamId);
+    setPendingTeamIds(new Set(pendingRef.current));
+    sendJoin.mutate(teamId, {
+      onSettled: () => {
+        pendingRef.current.delete(teamId);
+        setPendingTeamIds(new Set(pendingRef.current));
+      },
+    });
   };
 
-  const teams = data?.teams ?? [];
+  const teams = useMemo(() => {
+    const allTeams = data?.teams ?? [];
+    const needle = debouncedQuery.trim().toLowerCase();
+    return allTeams.filter((t) => {
+      if (sport !== "All sports" && t.sport !== sport) return false;
+      if (!needle) return true;
+      return (
+        t.name.toLowerCase().includes(needle) ||
+        (t.captain?.name.toLowerCase().includes(needle) ?? false) ||
+        t.sport.toLowerCase().includes(needle) ||
+        t.formatLabel.toLowerCase().includes(needle) ||
+        (t.note?.toLowerCase().includes(needle) ?? false)
+      );
+    });
+  }, [data?.teams, sport, debouncedQuery]);
+
+  const visibleTeams = useMemo(
+    () => teams.slice(0, visibleCount),
+    [teams, visibleCount],
+  );
+  const remainingTeams = Math.max(0, teams.length - visibleTeams.length);
 
   return (
     <main className="maincol">
@@ -69,7 +106,6 @@ export function FeedPage() {
               className={sport === s ? "chip active" : "chip"}
               aria-pressed={sport === s}
               onClick={() => {
-                setSport(s);
                 setSearchParams(s === "All sports" ? {} : { sport: s }, { replace: true });
               }}
             >
@@ -82,27 +118,69 @@ export function FeedPage() {
         </span>
       </div>
 
+      {isError ? (
+        <div
+          className="infostrip"
+          role="alert"
+          style={{
+            borderColor: "var(--danger)",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 12,
+          }}
+        >
+          <span style={{ color: "var(--danger)", fontWeight: 700 }}>
+            {data
+              ? `Couldn’t refresh teams (${apiErrorMessage(error)}). Showing cached teams.`
+              : apiErrorMessage(error)}
+          </span>
+          <button
+            type="button"
+            className="btn-o"
+            style={{ height: 38, padding: "0 16px" }}
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            {isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      ) : null}
+
       {isPending && !data ? (
         <p role="status" style={{ color: "var(--muted)", fontWeight: 700 }}>
           Loading teams…
         </p>
-      ) : error && !data ? (
-        <p role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>
-          {error.message}
-        </p>
-      ) : (
-        <div
-          className="team-grid"
-          style={{
-            opacity: isPlaceholderData ? 0.65 : 1,
-            transition: "opacity 0.15s ease",
-          }}
-        >
-          {teams.map((t) => (
-            <TeamCard key={t._id} team={t} onJoin={handleJoin} joiningId={joiningId} />
-          ))}
-        </div>
-      )}
+      ) : data ? (
+        <>
+          <div className="team-grid">
+            {visibleTeams.map((t) => (
+              <TeamCard
+                key={t._id}
+                team={t}
+                onJoin={handleJoin}
+                joiningId={pendingTeamIds.has(t._id) ? t._id : null}
+              />
+            ))}
+          </div>
+          {remainingTeams > 0 ? (
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <button
+                type="button"
+                className="btn-o"
+                onClick={() =>
+                  setPageState({
+                    key: filterKey,
+                    count: visibleCount + FEED_PAGE_SIZE,
+                  })
+                }
+              >
+                Show {Math.min(FEED_PAGE_SIZE, remainingTeams)} more ({remainingTeams} remaining)
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
 
       {data && teams.length === 0 ? (
         <p className="infostrip" style={{ color: "var(--muted)" }}>

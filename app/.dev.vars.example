@@ -6,3 +6,10 @@ BETTER_AUTH_URL=http://localhost:5173
 SEED_TOKEN=local-test-token
 SPORTS_STUDENT_TEMP_PASSWORD=Mlcoe@2026!
 ADMIN_PASSWORD=Admin@Mlcoe2026!
+
+# Optional overrides (uncomment as needed):
+# SCORER_PASSWORD=Admin@Mlcoe2026!
+# ADMIN_USERNAME=fest.admin
+# SCORER_USERNAME=fest.scorer
+# ALLOW_DEV_AUTH=false
+# TRUSTED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173

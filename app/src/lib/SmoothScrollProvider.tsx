@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useLocation } from "react-router-dom";
 import Lenis from "lenis";
+import "lenis/dist/lenis.css";
 import { ScrollTrigger } from "./motion";
 
 type LenisStore = {
@@ -94,9 +95,16 @@ export function SmoothScrollProvider({ children }: Props) {
 
   const prevPathnameRef = useRef<string>(location.pathname);
 
-  /* Effect 1: create/destroy Lenis ONLY when entering/leaving editorial routes. */
+  /* Effect 1: create/destroy Lenis ONLY when entering/leaving editorial routes
+     on fine-pointer desktop devices (touch/coarse devices keep native momentum
+     scrolling for zero-CPU 60/120fps touch feel). */
   useEffect(() => {
-    if (!enabled) {
+    const isCoarseOrTouch =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(hover: none), (pointer: coarse)").matches;
+
+    if (!enabled || isCoarseOrTouch) {
       store.set(null);
       return;
     }

@@ -4,7 +4,14 @@ import type { MiddlewareHandler } from "hono";
 import type * as z from "zod";
 import { createAuth } from "../auth";
 import { type AppDb, type StudentRow, createDb, students } from "../db";
-import { type Env, fail, normalizeEmail, normalizeIdentifier, normalizePrn } from "../lib";
+import {
+  type Env,
+  fail,
+  isUniqueViolation,
+  normalizeEmail,
+  normalizeIdentifier,
+  normalizePrn,
+} from "../lib";
 import { timingSafeStringEqual } from "../password";
 
 export interface AuthSessionInfo {
@@ -20,6 +27,7 @@ export interface AppVariables {
   db: AppDb;
   authSession: AuthSessionInfo;
   student: StudentRow;
+  requestId: string;
 }
 
 export interface AppEnv {
@@ -27,13 +35,29 @@ export interface AppEnv {
   Variables: AppVariables;
 }
 
+export type UserRateLimiterKey = "PWD_CHANGE_LIMITER" | "WRITE_LIMITER";
+
 /** Attach Drizzle D1 client to Hono context for all API handlers. */
 export const attachDb: MiddlewareHandler<AppEnv> = async (c, next) => {
   c.set("db", createDb(c.env.DB));
   await next();
 };
 
-/** Resolve (and on first login, link) the seeded D1 student row for a Better Auth session. */
+function isLocalhostUrl(rawUrl: string): boolean {
+  try {
+    const hostname = new URL(rawUrl).hostname.toLowerCase();
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Resolve (and on first login, atomically link/claim) the seeded D1 student row for a Better Auth session. */
 async function resolveStudent(db: AppDb, authSession: AuthSessionInfo): Promise<StudentRow | null> {
   const byAuthId = await db
     .select()
@@ -43,31 +67,34 @@ async function resolveStudent(db: AppDb, authSession: AuthSessionInfo): Promise<
     .then((rows) => rows[0] ?? null);
 
   if (byAuthId) {
-    if (!byAuthId.claimedAt) {
+    if (byAuthId.claimedAt === null) {
       const now = Date.now();
-      await db
+      const claimed = await db
         .update(students)
         .set({ claimedAt: now, updatedAt: now })
-        .where(and(eq(students.id, byAuthId.id), isNull(students.claimedAt)));
+        .where(and(eq(students.id, byAuthId.id), isNull(students.claimedAt)))
+        .returning()
+        .then((rows) => rows[0] ?? null);
+      if (claimed) return claimed;
       return (
         (await db
           .select()
           .from(students)
           .where(eq(students.id, byAuthId.id))
           .limit(1)
-          .then((rows) => rows[0] ?? null)) ?? { ...byAuthId, claimedAt: now }
+          .then((rows) => rows[0] ?? null)) ?? { ...byAuthId, claimedAt: now, updatedAt: now }
       );
     }
     return byAuthId;
   }
 
-  let row: StudentRow | null = null;
+  let matched: StudentRow | null = null;
   const rawUsername = authSession.username.trim();
   if (rawUsername) {
     const ident = normalizeIdentifier(rawUsername);
     const lower = rawUsername.toLowerCase();
     const prn = normalizePrn(rawUsername);
-    row = await db
+    matched = await db
       .select()
       .from(students)
       .where(
@@ -81,9 +108,9 @@ async function resolveStudent(db: AppDb, authSession: AuthSessionInfo): Promise<
       .then((rows) => rows[0] ?? null);
   }
 
-  if (!row && authSession.email && !authSession.email.endsWith("@students.mlcoe.local")) {
+  if (!matched && authSession.email && !authSession.email.endsWith("@students.mlcoe.local")) {
     const email = normalizeEmail(authSession.email);
-    row = await db
+    matched = await db
       .select()
       .from(students)
       .where(eq(students.email, email))
@@ -91,35 +118,39 @@ async function resolveStudent(db: AppDb, authSession: AuthSessionInfo): Promise<
       .then((rows) => rows[0] ?? null);
   }
 
-  if (!row) return null;
+  if (!matched) return null;
 
-  if (row.authUserId && row.authUserId !== authSession.userId) {
+  if (matched.authUserId && matched.authUserId !== authSession.userId) {
     fail(409, "This account is already linked to another login. Contact the organisers desk.");
   }
 
   const now = Date.now();
-  await db
-    .update(students)
-    .set({
-      authUserId: authSession.userId,
-      claimedAt: row.claimedAt ?? now,
-      updatedAt: now,
-    })
-    .where(eq(students.id, row.id));
+  try {
+    const linked = await db
+      .update(students)
+      .set({
+        authUserId: authSession.userId,
+        claimedAt: matched.claimedAt ?? now,
+        updatedAt: now,
+      })
+      .where(and(eq(students.id, matched.id), isNull(students.authUserId)))
+      .returning()
+      .then((rows) => rows[0] ?? null);
+    if (linked) return linked;
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+  }
 
-  return (
-    (await db
-      .select()
-      .from(students)
-      .where(eq(students.id, row.id))
-      .limit(1)
-      .then((rows) => rows[0] ?? null)) ?? {
-      ...row,
-      authUserId: authSession.userId,
-      claimedAt: row.claimedAt ?? now,
-      updatedAt: now,
-    }
-  );
+  // Parallel first-login request won the link race — re-query by authUserId cleanly.
+  const linkedByAuth = await db
+    .select()
+    .from(students)
+    .where(eq(students.authUserId, authSession.userId))
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+  if (linkedByAuth) return linkedByAuth;
+
+  fail(409, "This account is already linked to another login. Contact the organisers desk.");
 }
 
 /**
@@ -134,12 +165,12 @@ export function requireAuth(opts?: { passwordChanged?: boolean }): MiddlewareHan
 
     let authSession: AuthSessionInfo | null = null;
 
-    // Optional local-dev bypass: strictly impossible in production; requires both
-    // ENVIRONMENT === "development" AND explicit ALLOW_DEV_AUTH === "true".
+    // Optional local-dev bypass: strictly impossible in production; requires
+    // ENVIRONMENT === "development", explicit ALLOW_DEV_AUTH === "true", AND localhost/127.0.0.1.
     const devBypassEnabled =
-      env.ENVIRONMENT !== "production" &&
       env.ENVIRONMENT === "development" &&
-      env.ALLOW_DEV_AUTH === "true";
+      env.ALLOW_DEV_AUTH === "true" &&
+      isLocalhostUrl(c.req.url);
     if (devBypassEnabled) {
       const devUsername = c.req.header("x-dev-username")?.trim();
       if (devUsername) {
@@ -155,7 +186,7 @@ export function requireAuth(opts?: { passwordChanged?: boolean }): MiddlewareHan
     }
 
     if (!authSession) {
-      const auth = createAuth(env, c.req.url);
+      const auth = createAuth(env, c.req.url, db);
       const sessionResult = await auth.api.getSession({
         headers: c.req.raw.headers,
       });
@@ -217,6 +248,26 @@ export const requireSeedToken: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
+/** Per-student Cloudflare Workers native rate limiter middleware (must follow `requireAuth`). */
+export function rateLimitByUser(limiterKey: UserRateLimiterKey): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const limiter = c.env[limiterKey];
+    if (limiter) {
+      const student = c.get("student");
+      try {
+        const { success } = await limiter.limit({ key: `${limiterKey}:${student.id}` });
+        if (!success) {
+          c.header("Retry-After", "60");
+          return c.json({ error: "Too many requests. Please wait a moment and try again." }, 429);
+        }
+      } catch (err) {
+        console.warn(`[rate-limit] ${limiterKey} error:`, err);
+      }
+    }
+    await next();
+  };
+}
+
 /**
  * Zod v4 JSON body validator wired through `@hono/zod-validator` that formats
  * every validation failure cleanly as `400 { error: "..." }`.
@@ -226,6 +277,28 @@ export function validateJson<T extends z.ZodType>(schema: T) {
     if (!result.success) {
       const firstIssue = result.error.issues[0];
       const message = firstIssue?.message || "Invalid request payload";
+      return c.json({ error: message }, 400);
+    }
+  });
+}
+
+/** Zod v4 query-string validator returning `400 { error: "..." }` on failure. */
+export function validateQuery<T extends z.ZodType>(schema: T) {
+  return zValidator("query", schema, (result, c) => {
+    if (!result.success) {
+      const firstIssue = result.error.issues[0];
+      const message = firstIssue?.message || "Invalid query parameters";
+      return c.json({ error: message }, 400);
+    }
+  });
+}
+
+/** Zod v4 route-param validator returning `400 { error: "..." }` on failure. */
+export function validateParam<T extends z.ZodType>(schema: T) {
+  return zValidator("param", schema, (result, c) => {
+    if (!result.success) {
+      const firstIssue = result.error.issues[0];
+      const message = firstIssue?.message || "Invalid route parameter";
       return c.json({ error: message }, 400);
     }
   });

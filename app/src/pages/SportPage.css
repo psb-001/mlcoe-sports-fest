@@ -6,10 +6,6 @@
    prefers-reduced-motion. */
 
 .sportpage { overflow-x: clip; background: var(--bone); color: var(--ink); }
-/* NOTE: no blanket `a { color: inherit }` here - it outranks the button
-   classes below and turned their ink labels white-on-white. Footer links
-   get an explicit colour instead. */
-.sportpage .landing-footer a { color: var(--canary); }
 /* Sport-specific status strip sits just above the shared SiteFooter. */
 .sportpage-tbc {
   margin: 0; padding: 16px 20px; background: var(--bone); color: var(--ink);
@@ -321,6 +317,15 @@
   .sportpage-star-badge { animation: sportpageBadgeBob 3.4s ease-in-out infinite alternate; }
   .sportpage-marquee-track { animation: sportpageTicker 22s linear infinite; }
 }
+/* Pause all continuous hero animations once the hero scrolls out of view. */
+.sportpage-hero.is-offscreen .sportpage-burst,
+.sportpage-hero.is-offscreen .sportpage-orbit-text,
+.sportpage-hero.is-offscreen .sportpage-ring--inner::before,
+.sportpage-hero.is-offscreen .sportpage-img,
+.sportpage-hero.is-offscreen .sportpage-star-badge,
+.sportpage-hero.is-offscreen .sportpage-marquee-track {
+  animation-play-state: paused;
+}
 @keyframes sportpageBurstSpin { to { transform: rotate(360deg); } }
 @keyframes sportpageRingSpin { to { transform: rotate(360deg); } }
 @keyframes sportpageFloaty { to { translate: 0 -12px; } }
@@ -345,6 +350,13 @@
   .sportpage-artwrap { min-height: min(600px, calc(96vw - 1.92 * clamp(1.25rem, 5vw, 3rem) + 4px)); order: -1; }
   .sportpage-img { width: min(72%, 340px); }
   .sportpage-rules-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 800px) {
+  .sportpage-burst { animation: none; }
+  .sportpage-intro-img,
+  .sportpage-college-logo,
+  .sportpage-orbit-text,
+  .sportpage-img { filter: none; }
 }
 @media (max-width: 600px) {
   /* Intro name: the base clamp's 52px floor is wider than a small

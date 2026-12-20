@@ -3,10 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.21.0"
+  },
   "scripts": {
     "dev": "vite",
-    "dev:worker": "wrangler dev --port 8787 --local",
-    "build": "tsc -b --force && vite build",
+    "dev:worker": "node -e \"require('node:fs').mkdirSync('dist',{recursive:true})\" && wrangler dev --port 8787 --local",
+    "build": "npm run typecheck && vite build",
     "typecheck": "tsc -b --force && tsc -p tsconfig.worker.json --noEmit",
     "lint": "oxlint",
     "preview": "vite preview",
@@ -16,7 +19,8 @@
     "provision": "node scripts/provision.mjs",
     "test:api": "node scripts/test-multi-account.mjs",
     "test:e2e": "node scripts/test-browser-e2e.mjs",
-    "deploy": "npm run build && wrangler deploy"
+    "test:load": "node scripts/test-600-load.mjs",
+    "deploy": "npm run lint && npm run build && wrangler deploy"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",

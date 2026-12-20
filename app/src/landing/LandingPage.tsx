@@ -10,24 +10,8 @@ import { useLenis } from '../lib/SmoothScrollProvider';
 import ShaderSkyCanvas from '../sky/ShaderSkyCanvas';
 import SiteFooter from '../components/SiteFooter';
 import { VolunteerLink } from '../components/VolunteerTransition';
+import { SPORTS } from '../data/sports';
 import './landing.css';
-
-const sports = [
-  ['Football', '7-a-side', 'Squad of 12', 'sky', '/sports/football.webp', 'The beautiful game'],
-  ['Cricket', '11-a-side', 'Squad of 15', 'sand', '/sports/cricket.webp', 'Bat. Ball. Glory.'],
-  ['Volleyball', '6-a-side', 'Squad of 12', 'clay', '/sports/volleyball.webp', 'Six up. All heart.'],
-  ['Kabaddi', '7 on court', 'Squad of 12', 'clay', '/sports/kabaddi.webp', 'One breath. One raid.'],
-  ['Kho-Kho', '9 on court', 'Squad of 12', 'pitch', '/sports/kho-kho.webp', 'Chase. Dodge. Repeat.'],
-  ['Badminton', 'Single · Double · Mixed', 'Pairs for doubles', 'pitch', '/sports/badminton.webp', 'Fast hands win it.'],
-  ['Table Tennis', 'Single · Double · Mixed', 'Pairs for doubles', 'sky', '/sports/table-tennis.webp', 'Blink and miss it.'],
-  ['Chess', 'Single entry', 'One board, one brain', 'sand', '/sports/chess.webp', 'Every move matters.'],
-];
-
-/* Poster pastel per sport - keep in sync with the nth-child tints in landing.css */
-const SPORT_ART_COLORS: Record<string, string> = {
-  Football: '#bfe0ff', Cricket: '#ffe49a', Volleyball: '#ffb59d', Kabaddi: '#ffc9d9',
-  'Kho-Kho': '#b9efd2', Badminton: '#d9ccff', 'Table Tennis': '#a8e6f5', Chess: '#d8dbe8',
-};
 
 const HERO_STICKERS: ReadonlyArray<[string, string, string]> = [
   ['/sports/football.webp', 'Football player illustration', 'pos-1'],
@@ -336,6 +320,7 @@ export default function LandingPage() {
               width={512}
               height={527}
               fetchPriority="high"
+              decoding="async"
               alt="Maharashtra Education Society emblem"
             />
           </Link>
@@ -350,6 +335,7 @@ export default function LandingPage() {
             width={1400}
             height={467}
             fetchPriority="high"
+            decoding="async"
             alt="MLCOE Sports"
           />
         </div>
@@ -361,6 +347,7 @@ export default function LandingPage() {
               srcSet={`${src.replace('.webp', '-small.webp')} 400w, ${src} 800w`}
               sizes="(max-width: 600px) 39vw, 215px"
               fetchPriority="low"
+              loading="lazy"
               decoding="async"
               width={800}
               height={800}
@@ -440,8 +427,8 @@ export default function LandingPage() {
               </div>
             </div>
             <div className="sports-grid">
-              {sports.map(([name, detail, squad, tint, img, tagline], i) => (
-                <article className="sport-card reveal-item" key={name}>
+              {SPORTS.map((sport, i) => (
+                <article className="sport-card reveal-item" key={sport.slug}>
                   <button
                     type="button"
                     className="sport-card-link"
@@ -449,33 +436,33 @@ export default function LandingPage() {
                     onClick={() => setSelectedSport(i)}
                   >
                     <div className="sport-card-inner">
-                      <div className={`sport-art tint-${tint}`}>
+                      <div className={`sport-art tint-${sport.tint}`}>
                         <span className="sport-num-chip" aria-hidden="true">
-                          {`0${i + 1}`}
+                          {sport.number}
                         </span>
                         <span className="sport-ghost-num" aria-hidden="true">
-                          {`0${i + 1}`}
+                          {sport.number}
                         </span>
                         <span className="sport-corner-star" aria-hidden="true">
                           &#10022;
                         </span>
                         <img
-                          src={img}
-                          srcSet={`${img.replace('.webp', '-small.webp')} 400w, ${img} 800w`}
+                          src={sport.img}
+                          srcSet={`${sport.img.replace('.webp', '-small.webp')} 400w, ${sport.img} 800w`}
                           sizes="(max-width: 800px) 44vw, 300px"
                           width={800}
                           height={800}
-                          alt={`${name} illustration`}
+                          alt={`${sport.name} illustration`}
                           loading="lazy"
                           decoding="async"
                         />
                       </div>
                       <div className="sport-info">
-                        <h3>{name}</h3>
-                        <p className="sport-tagline">{tagline}</p>
+                        <h3>{sport.name}</h3>
+                        <p className="sport-tagline">{sport.tagline}</p>
                         <div className="sport-chips">
-                          <span className="chip chip--format">{detail}</span>
-                          <span className="chip">{squad}</span>
+                          <span className="chip chip--format">{sport.detail}</span>
+                          <span className="chip">{sport.squad}</span>
                         </div>
                       </div>
                     </div>
@@ -528,7 +515,8 @@ export default function LandingPage() {
         >
           {selectedSport !== null &&
             (() => {
-              const [name, detail, squad, , img, tagline] = sports[selectedSport];
+              const sport = SPORTS[selectedSport];
+              if (!sport) return null;
               return (
                 <div className="sport-dialog-card">
                   <button
@@ -541,35 +529,36 @@ export default function LandingPage() {
                   </button>
                   <div
                     className="sport-dialog-art"
-                    style={{ backgroundColor: SPORT_ART_COLORS[name] }}
+                    style={{ backgroundColor: sport.color }}
                   >
                     <span className="sport-ghost-num" aria-hidden="true">
-                      {`0${selectedSport + 1}`}
+                      {sport.number}
                     </span>
                     <img
-                      src={img}
-                      srcSet={`${img.replace('.webp', '-small.webp')} 400w, ${img} 800w`}
+                      src={sport.img}
+                      srcSet={`${sport.img.replace('.webp', '-small.webp')} 400w, ${sport.img} 800w`}
                       sizes="(max-width: 700px) 140px, 420px"
                       width={800}
                       height={800}
+                      loading="lazy"
                       decoding="async"
                       alt=""
                     />
                   </div>
                   <div className="sport-dialog-info">
                     <p className="sports-temp-eyebrow">
-                      <span aria-hidden="true">&#10022;</span> Sport 0{selectedSport + 1} / 08
+                      <span aria-hidden="true">&#10022;</span> Sport {sport.number} / 08
                     </p>
-                    <h3 id="sport-dialog-title">{name}</h3>
-                    <p className="sport-dialog-tagline">{tagline}</p>
+                    <h3 id="sport-dialog-title">{sport.name}</h3>
+                    <p className="sport-dialog-tagline">{sport.tagline}</p>
                     <dl className="sport-dialog-facts">
                       <div>
                         <dt>Format</dt>
-                        <dd>{detail}</dd>
+                        <dd>{sport.detail}</dd>
                       </div>
                       <div>
                         <dt>Squad</dt>
-                        <dd>{squad}</dd>
+                        <dd>{sport.squad}</dd>
                       </div>
                       <div>
                         <dt>Teams</dt>
@@ -581,13 +570,13 @@ export default function LandingPage() {
                     <div className="sport-dialog-actions">
                       <Link
                         className="sports-temp-btn sports-temp-btn--primary"
-                        to={`/login?next=${encodeURIComponent(`/app?sport=${name}`)}`}
+                        to={`/login?next=${encodeURIComponent(`/app?sport=${sport.name}`)}`}
                       >
                         Log in <span aria-hidden="true">&rarr;</span>
                       </Link>
                       <Link
                         className="sports-temp-btn sports-temp-btn--ghost"
-                        to={`/sport/${img.split('/').pop()?.replace(/\.webp$/, '')}`}
+                        to={`/sport/${sport.slug}`}
                       >
                         Keep exploring <span aria-hidden="true">&rarr;</span>
                       </Link>

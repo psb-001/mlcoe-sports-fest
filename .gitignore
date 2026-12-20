@@ -5,5 +5,10 @@ dist/
 *.log
 app/node_modules/
 app/dist/
+# Environment & Worker secret files — never commit real values
+.env*
+!.env.example
+.dev.vars*
+!.dev.vars.example
 # Student PII (emails/PRNs) — never commit
 student json/

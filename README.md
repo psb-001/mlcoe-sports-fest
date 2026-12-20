@@ -1,56 +1,40 @@
-# MLCOE Sports Fest - Registration website
+# MLCOE Sports Fest — Registration & Matchday Platform
 
-> **For teammates picking this up:** the real app lives in [`app/`](app/) -
-> React + Vite + TypeScript frontend (landing, login, student dashboard,
-> admin portal; mock data, no backend yet). Run it with:
->
-> ```sh
-> cd app && npm install && npm run dev
-> ```
->
-> Start with [PLAN.md](PLAN.md) - stack decisions, data model, phased build
-> plan and the Supabase backend plan are all there. `DESIGN.md` (Miro) and
-> `nike/DESIGN.md` are the reference design systems we stole from.
-> The loose `index.html` / `styles.css` / `main.js` at this root are the
-> earlier static hero prototype (kept for reference).
+Production web application for the MLCOE college sports fest (designed for 500–600 concurrent students), located in [`app/`](app/).
 
-Hero section built from the GrowthX Offcampus reference language
-over an animated WebGL sky from [23rd.dev · Shader Sky](https://www.23rd.dev/docs/components/shader-sky).
+## Architecture
 
-## Run it
+| Layer | Technology | Responsibility |
+| --- | --- | --- |
+| **Core Backend & Auth** | **Cloudflare Workers** + **Hono** + **Drizzle ORM** + **Cloudflare D1** + **Better Auth** + **Zod v4** | Student/staff login (PRN or email), sessions, forced first-login password rotation, student directory, sport formats, branch-isolated teams, rosters, race-safe join requests, privacy redaction, and admin portal/recovery APIs (`/api/auth/*`, `/api/*`). |
+| **Frontend SPA** | **React 19** + **Vite** + **TypeScript** + **TanStack Query v5** + **React Hook Form** + **GSAP** / **Lenis** | Public landing & sport rule pages, two-door login (`/login`), student team-formation dashboard (`/app`), and organiser admin portal (`/admin`). |
+| **Live Scores (only)** | **Convex** (`customJwt` RS256 via Better Auth JWKS) | Realtime match schedule & live scores (`fixtures` table only) on `/sport/:slug` and `/admin`. |
+| **Editorial Media** | **Sanity CMS** (embedded Studio at `/studio`) | Gallery photos (`/gallery`) and volunteer profiles (`/volunteers`), editable without code deployments. |
+
+## Quick Start
+
+Everything you need to run locally, provision students, run API / E2E / 600-student load tests, and deploy to Cloudflare is documented in:
+
+- **[`app/README.md`](app/README.md)** — cross-platform setup (macOS/Linux + Windows PowerShell), local dev, 600-student provisioning, test suites (`test:api`, `test:e2e`, `test:load`), and production deployment checklist.
+- **[`app/SANITY.md`](app/SANITY.md)** — one-time Sanity CMS setup (project ID, public dataset, CORS origins with Allow credentials) and editor workflow for `/studio`.
 
 ```sh
-python3 -m http.server 4173 --bind 127.0.0.1
-# open http://127.0.0.1:4173/
+cd app
+nvm use             # Node >= 22.21.0 (see app/.nvmrc)
+npm install
+cp .dev.vars.example .dev.vars
+npm run db:migrate:local
+npm run dev:worker  # Terminal 1: Cloudflare Worker + local D1 on :8787
+npm run dev         # Terminal 2: Vite SPA on :5173
 ```
 
-No build step, no dependencies. Google Fonts loads from CDN.
+## Repo Layout
 
-## What's here
-
-| File | Purpose |
+| Path | Contents |
 | --- | --- |
-| `index.html` | Hero (nav, centre title + Register button, side cards), sports marquee, registration stub |
-| `styles.css` | All styling + responsive breakpoints + motion rules |
-| `main.js` | Shader init, starfield, pointer parallax, Pause/Play motion toggle |
-| `shader-sky.js` | Shader Sky engine adapted from the 23rd.dev vanilla TS source (`registry/shader-sky/shader-sky-vanilla.ts`), types stripped via esbuild |
+| `app/` | Production Cloudflare Worker + React 19 SPA + Drizzle D1 migrations + Convex `fixtures` + Sanity Studio + provisioning & load-test scripts. |
+| `index.html`, `styles.css`, `main.js`, `shader-sky.js` | Archived early static hero prototype kept for visual reference only (the live app is entirely inside `app/`). |
 
-## Hero details
+### Credits / Licence Note
 
-- **Background:** volumetric drifting clouds (light theme locked), CSS gradient fallback if WebGL is unavailable.
-- **Centre:** "MLCI SPORTS" + italic "Registration" with an OPEN pill, sub-copy, primary **Register Now** button, info pills.
-- **Sides:** hand-drawn SVG sticker cards - Kabaddi (left), Football (left, lower), Cricket (right) - plus floating trophy/football badges and twinkling stars. Cards float gently and parallax with the pointer (depth-weighted).
-- **Motion:** ambient loops only run without `prefers-reduced-motion`; a visible **Pause motion** toggle stills the sky, cards, stars and marquee in place. Reduced-motion visitors start static and can opt in.
-- **Responsive:** ≤980px the side cards drop into a row under the copy; ≤640px buttons stack full-width. Verified by screenshot at 1440px, 780px and 500px widths (Brave headless; a true 390px shot is blocked by Brave's minimum window width cropping, but all sizing is vw-based so it scales down proportionally).
-
-## Credits / licence note
-
-The sky shader is adapted from 23rd.dev's Shader Sky. That repo had **no LICENSE file** when checked - the page footer credits it; confirm the terms with the author before production/commercial use.
-
-## Next step - inputs needed from the fest team
-
-1. Final sports list (cricket / football / kabaddi confirmed? anything else?)
-2. Event dates + venue (fills the "dropping soon" pill)
-3. Team size + fee per sport, and the registration last date
-4. Form fields (captain name, phone, college, player list?)
-5. Where submissions should land - spreadsheet, email, or a database?
+The landing page sky shader is adapted from [23rd.dev · Shader Sky](https://www.23rd.dev/docs/components/shader-sky) (credited in the site footer; verify licence terms if repurposing commercially).

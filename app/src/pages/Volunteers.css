@@ -286,18 +286,21 @@ img.vv-person-photo { display: block; }
 /* ---------- expanded volunteer list (below the Student card) ---------- */
 
 .vv-volunteers-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows .45s cubic-bezier(.22, 1, .36, 1), opacity .35s ease;
+  display: none;
 }
 .vv-volunteers-panel.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
+  display: block;
+  animation: vvPanelIn .26s cubic-bezier(.22, 1, .36, 1) both;
 }
-.vv-volunteers-panel-clip {
-  overflow: hidden;
-  min-height: 0;
+@keyframes vvPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .vv-volunteers-panel-inner { padding: 18px 10px 12px 2px; }
 .vv-vol-list {
@@ -449,5 +452,6 @@ img.vv-vol-avatar { object-fit: cover; }
 
 @media (prefers-reduced-motion: reduce) {
   .vv-squad-inner, .vv-squad-icon, .vv-corner-star, .vv-person, .vv-expand-hint svg,
-  .vv-volunteers-panel, .vv-vol-inner, .vv-vol-avatar, .vv-vol-phone { transition: none; }
+  .vv-vol-inner, .vv-vol-avatar, .vv-vol-phone { transition: none; }
+  .vv-volunteers-panel.is-open { animation: none; }
 }

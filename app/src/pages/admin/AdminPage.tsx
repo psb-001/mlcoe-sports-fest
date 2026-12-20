@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
@@ -11,6 +11,7 @@ import { useConvexConfigured } from "../../auth/convexAuth";
 import { useMe, useSignOut } from "../../auth/session";
 import { Avatar } from "../../components/ui";
 import { SPORT_ORDER, formatFixtureDate, tintOf } from "../../data/sports";
+import { prefersReducedMotion } from "../../lib/motion";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { FixtureForm, type FixtureRow } from "./FixtureForm";
 import "../../styles/app.css";
@@ -20,6 +21,7 @@ import "../Admin.css";
 type AdminSection = "overview" | "teams" | "fixtures";
 
 const SECTION_ORDER: readonly AdminSection[] = ["overview", "teams", "fixtures"];
+const ADMIN_PAGE_SIZE = 25;
 
 interface AdminFixturesSectionProps {
   allFixtures: FixtureRow[] | undefined;
@@ -39,20 +41,30 @@ function AdminFixturesConnected({
   const deleteFixtureMutation = useMutation(api.fixtures.deleteFixture);
   const fxFormRef = useRef<HTMLFormElement | null>(null);
   const [fxFilterSport, setFxFilterSport] = useState("All");
+  const [fxVisibleCount, setFxVisibleCount] = useState(ADMIN_PAGE_SIZE);
   const [editingFixture, setEditingFixture] = useState<FixtureRow | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const fixtures = allFixtures ?? [];
-  const visibleFixtures =
-    fxFilterSport === "All"
-      ? fixtures
-      : fixtures.filter((f) => f.sport === fxFilterSport);
+  const deletingRef = useRef<Set<string>>(new Set());
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
+
+  const filteredFixtures = useMemo(() => {
+    const list = allFixtures ?? [];
+    return fxFilterSport === "All"
+      ? list
+      : list.filter((f) => f.sport === fxFilterSport);
+  }, [allFixtures, fxFilterSport]);
+
+  const visibleFixtures = useMemo(
+    () => filteredFixtures.slice(0, fxVisibleCount),
+    [filteredFixtures, fxVisibleCount],
+  );
+  const remainingFixtures = Math.max(0, filteredFixtures.length - visibleFixtures.length);
 
   const startEditFx = (fx: FixtureRow) => {
     setConfirmDeleteId(null);
     setEditingFixture(fx);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = prefersReducedMotion();
     fxFormRef.current?.scrollIntoView({
       behavior: reduce ? "auto" : "smooth",
       block: "start",
@@ -60,16 +72,19 @@ function AdminFixturesConnected({
   };
 
   const confirmDeleteFx = async (fx: FixtureRow) => {
-    setDeletingId(fx._id);
+    if (deletingRef.current.has(fx._id)) return;
+    deletingRef.current.add(fx._id);
+    setDeletingIds(new Set(deletingRef.current));
     try {
       await deleteFixtureMutation({ fixtureId: fx._id as Id<"fixtures"> });
       if (editingFixture?._id === fx._id) setEditingFixture(null);
-      setConfirmDeleteId(null);
+      setConfirmDeleteId((curr) => (curr === fx._id ? null : curr));
       toast.success("Fixture deleted");
     } catch (err) {
       toast.error(apiErrorMessage(err));
     } finally {
-      setDeletingId(null);
+      deletingRef.current.delete(fx._id);
+      setDeletingIds(new Set(deletingRef.current));
     }
   };
 
@@ -93,7 +108,10 @@ function AdminFixturesConnected({
             type="button"
             className={fxFilterSport === s ? "chip active" : "chip"}
             aria-pressed={fxFilterSport === s}
-            onClick={() => setFxFilterSport(s)}
+            onClick={() => {
+              setFxFilterSport(s);
+              setFxVisibleCount(ADMIN_PAGE_SIZE);
+            }}
           >
             {s}
           </button>
@@ -115,7 +133,7 @@ function AdminFixturesConnected({
         ) : (
           visibleFixtures.map((fx) => {
             const confirming = confirmDeleteId === fx._id;
-            const deleting = deletingId === fx._id;
+            const deleting = deletingIds.has(fx._id);
             return (
               <article className="card admin-fx-card" key={fx._id}>
                 <div className="admin-fx-top">
@@ -170,6 +188,7 @@ function AdminFixturesConnected({
                       <button
                         type="button"
                         className="btn-o"
+                        disabled={deleting}
                         onClick={() => startEditFx(fx)}
                       >
                         <Pencil size={15} /> Edit
@@ -177,9 +196,10 @@ function AdminFixturesConnected({
                       <button
                         type="button"
                         className="btn-o danger-text"
+                        disabled={deleting}
                         onClick={() => setConfirmDeleteId(fx._id)}
                       >
-                        <Trash2 size={15} /> Delete
+                        <Trash2 size={15} /> {deleting ? "Deleting…" : "Delete"}
                       </button>
                     </>
                   )}
@@ -190,7 +210,19 @@ function AdminFixturesConnected({
         )}
       </div>
 
-      {!authWaiting && allFixtures && visibleFixtures.length === 0 ? (
+      {remainingFixtures > 0 ? (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 14 }}>
+          <button
+            type="button"
+            className="btn-o"
+            onClick={() => setFxVisibleCount((c) => c + ADMIN_PAGE_SIZE)}
+          >
+            Show {Math.min(ADMIN_PAGE_SIZE, remainingFixtures)} more ({remainingFixtures} remaining)
+          </button>
+        </div>
+      ) : null}
+
+      {!authWaiting && allFixtures && filteredFixtures.length === 0 ? (
         <p className="admin-fx-empty" role="status">
           No fixtures here yet — create the first one above once two teams are registered.
         </p>
@@ -215,6 +247,7 @@ function AdminPageView({
   const me = useMe();
   const signOut = useSignOut();
   const [adminNav, setAdminNav] = useState<AdminSection>("overview");
+  const [signingOut, setSigningOut] = useState(false);
 
   const overviewHeadRef = useRef<HTMLDivElement | null>(null);
   const overviewStatsRef = useRef<HTMLDivElement | null>(null);
@@ -271,12 +304,20 @@ function AdminPageView({
     return () => observer.disconnect();
   }, []);
 
-  /* ---- registered teams filters (server-side, all branches, debounced) ---- */
+  /* ---- registered teams filters (client-side over shared cached query) ---- */
   const [teamQuery, setTeamQuery] = useState("");
   const [teamSport, setTeamSport] = useState("All");
   const [teamStatus, setTeamStatus] = useState("All");
   const debouncedQuery = useDebouncedValue(teamQuery, 220);
+  const teamFilterKey = `${teamSport}|${teamStatus}|${debouncedQuery}`;
+  const [teamsPage, setTeamsPage] = useState<{ key: string; count: number }>(() => ({
+    key: teamFilterKey,
+    count: ADMIN_PAGE_SIZE,
+  }));
+  const teamsVisibleCount =
+    teamsPage.key === teamFilterKey ? teamsPage.count : ADMIN_PAGE_SIZE;
 
+  // Shared query key with FixtureForm: one D1 fetch powers both the table and fixture team pickers.
   const {
     data: teamsData,
     isPending: teamsPending,
@@ -284,17 +325,42 @@ function AdminPageView({
     isError: teamsIsError,
     error: teamsError,
     refetch: refetchTeams,
-  } = useAdminTeamsQuery({
-    sport: teamSport,
-    status: teamStatus,
-    search: debouncedQuery,
-  });
+  } = useAdminTeamsQuery({ status: "all" });
 
-  const filteredTeams = teamsData?.teams ?? [];
+  const filteredTeams = useMemo(() => {
+    const allTeams = teamsData?.teams ?? [];
+    const needle = debouncedQuery.trim().toLowerCase();
+    return allTeams.filter((t) => {
+      if (teamSport !== "All" && t.sport !== teamSport) return false;
+      if (teamStatus === "Full" && !t.isFull) return false;
+      if (teamStatus === "Forming" && t.isFull) return false;
+      if (!needle) return true;
+      return (
+        t.name.toLowerCase().includes(needle) ||
+        t.branch.toLowerCase().includes(needle) ||
+        t.sport.toLowerCase().includes(needle) ||
+        t.formatLabel.toLowerCase().includes(needle) ||
+        (t.captain?.name.toLowerCase().includes(needle) ?? false) ||
+        (t.captainPhone?.toLowerCase().includes(needle) ?? false)
+      );
+    });
+  }, [teamsData?.teams, teamSport, teamStatus, debouncedQuery]);
+
+  const visibleTeams = useMemo(
+    () => filteredTeams.slice(0, teamsVisibleCount),
+    [filteredTeams, teamsVisibleCount],
+  );
+  const remainingTeams = Math.max(0, filteredTeams.length - visibleTeams.length);
   const totalTeams = teamsData?.totalTeams ?? 0;
 
   /* ---- stats (fixture count comes from Convex when configured) ---- */
-  const { data: statsData } = useAdminStatsQuery();
+  const {
+    data: statsData,
+    isError: statsIsError,
+    error: statsError,
+    isFetching: statsFetching,
+    refetch: refetchStats,
+  } = useAdminStatsQuery();
 
   const fixtureCount = allFixtures?.length ?? 0;
   const fixtureStatValue = !convexConfigured
@@ -312,12 +378,12 @@ function AdminPageView({
 
   const stats = [
     {
-      v: statsData ? String(statsData.fullTeamCount) : "…",
+      v: statsData ? String(statsData.fullTeamCount) : statsIsError ? "—" : "…",
       l: "FULL SQUADS",
       d: "locked for fixtures",
     },
     {
-      v: statsData ? String(statsData.totalTeamCount) : "…",
+      v: statsData ? String(statsData.totalTeamCount) : statsIsError ? "—" : "…",
       l: "REGISTERED TEAMS",
       d: statsData
         ? `${statsData.fullTeamCount} squad${statsData.fullTeamCount === 1 ? "" : "s"} full`
@@ -329,14 +395,16 @@ function AdminPageView({
       d: fixtureStatDesc,
     },
     {
-      v: statsData ? String(statsData.totalPlayerSlots) : "…",
+      v: statsData ? String(statsData.totalPlayerSlots) : statsIsError ? "—" : "…",
       l: "PLAYERS REGISTERED",
       d: "across all squads",
     },
   ];
 
   const handleLogout = () => {
-    void signOut("/login?role=admin");
+    if (signingOut) return;
+    setSigningOut(true);
+    void signOut("/login?role=admin").finally(() => setSigningOut(false));
   };
 
   return (
@@ -414,8 +482,13 @@ function AdminPageView({
               <div className="usub">Organiser · Admin</div>
             </div>
           </div>
-          <button type="button" className="logout" onClick={handleLogout}>
-            Log out →
+          <button
+            type="button"
+            className="logout"
+            disabled={signingOut}
+            onClick={handleLogout}
+          >
+            {signingOut ? "Logging out…" : "Log out →"}
           </button>
         </div>
       </aside>
@@ -428,9 +501,10 @@ function AdminPageView({
         <button
           type="button"
           className="btn-o admin-mobile-logout"
+          disabled={signingOut}
           onClick={handleLogout}
         >
-          Log out
+          {signingOut ? "Logging out…" : "Log out"}
         </button>
       </header>
       <nav className="admin-mobile-nav" aria-label="Admin sections">
@@ -492,6 +566,33 @@ function AdminPageView({
           ))}
         </div>
 
+        {statsIsError ? (
+          <div
+            className="infostrip"
+            role="alert"
+            style={{
+              borderColor: "var(--danger)",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 12,
+            }}
+          >
+            <span style={{ color: "var(--danger)", fontWeight: 700 }}>
+              Couldn&rsquo;t load fest stats ({apiErrorMessage(statsError)}).
+            </span>
+            <button
+              type="button"
+              className="btn-o"
+              style={{ height: 36, padding: "0 14px", fontSize: 13 }}
+              disabled={statsFetching}
+              onClick={() => void refetchStats()}
+            >
+              {statsFetching ? "Retrying…" : "Retry"}
+            </button>
+          </div>
+        ) : null}
+
         <section
           className="card table-card"
           id="admin-teams"
@@ -538,6 +639,36 @@ function AdminPageView({
               <option value="Full">Full squads only</option>
             </select>
           </div>
+          {teamsIsError && teamsData ? (
+            <div
+              role="alert"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                flexWrap: "wrap",
+                margin: "0 20px 14px",
+                padding: "10px 14px",
+                border: "1.5px solid var(--danger)",
+                borderRadius: 12,
+                background: "#fdf0f0",
+              }}
+            >
+              <span style={{ color: "var(--danger)", fontWeight: 700, fontSize: 14 }}>
+                Couldn&rsquo;t refresh teams ({apiErrorMessage(teamsError)}). Showing cached list.
+              </span>
+              <button
+                type="button"
+                className="btn-o"
+                style={{ height: 34, padding: "0 14px", fontSize: 13 }}
+                disabled={teamsFetching}
+                onClick={() => void refetchTeams()}
+              >
+                {teamsFetching ? "Retrying…" : "Retry"}
+              </button>
+            </div>
+          ) : null}
           <div className="table-scroll" aria-busy={teamsFetching}>
             <table className="students teams-table">
               <thead>
@@ -552,7 +683,7 @@ function AdminPageView({
                 </tr>
               </thead>
               <tbody>
-                {teamsPending ? (
+                {teamsPending && !teamsData ? (
                   <tr>
                     <td colSpan={7} className="mut">
                       Loading teams…
@@ -568,14 +699,15 @@ function AdminPageView({
                         type="button"
                         className="btn-o"
                         style={{ height: 34, padding: "0 14px", fontSize: 13, marginLeft: 8 }}
+                        disabled={teamsFetching}
                         onClick={() => void refetchTeams()}
                       >
-                        Retry
+                        {teamsFetching ? "Retrying…" : "Retry"}
                       </button>
                     </td>
                   </tr>
                 ) : (
-                  filteredTeams.map((t) => {
+                  visibleTeams.map((t) => {
                     const pct = Math.min(
                       100,
                       Math.round((t.memberCount / Math.max(1, t.squadSize)) * 100),
@@ -664,11 +796,33 @@ function AdminPageView({
               </tbody>
             </table>
           </div>
-          <div className="table-foot">
-            <span>Showing {filteredTeams.length} teams</span>
-            <span style={{ fontWeight: 800, color: "#b3540a" }}>
-              Full squads are fixture-ready
+          <div className="table-foot" style={{ flexWrap: "wrap", gap: 10 }}>
+            <span>
+              Showing {visibleTeams.length}
+              {visibleTeams.length < filteredTeams.length
+                ? ` of ${filteredTeams.length}`
+                : ""}{" "}
+              teams
             </span>
+            {remainingTeams > 0 ? (
+              <button
+                type="button"
+                className="btn-o"
+                style={{ height: 36, padding: "0 16px", fontSize: 13 }}
+                onClick={() =>
+                  setTeamsPage({
+                    key: teamFilterKey,
+                    count: teamsVisibleCount + ADMIN_PAGE_SIZE,
+                  })
+                }
+              >
+                Show {Math.min(ADMIN_PAGE_SIZE, remainingTeams)} more ({remainingTeams} remaining)
+              </button>
+            ) : (
+              <span style={{ fontWeight: 800, color: "#b3540a" }}>
+                Full squads are fixture-ready
+              </span>
+            )}
           </div>
         </section>
 

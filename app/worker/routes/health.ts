@@ -3,4 +3,7 @@ import type { AppEnv } from "../middleware/auth";
 
 export const healthRoutes = new Hono<AppEnv>();
 
-healthRoutes.get("/health", (c) => c.json({ ok: true }));
+healthRoutes.get("/health", (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json({ ok: true });
+});

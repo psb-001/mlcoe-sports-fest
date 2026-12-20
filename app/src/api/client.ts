@@ -2,6 +2,10 @@
 // Authentication rides on Better Auth's httpOnly session cookie via
 // `credentials: "include"`. Cache invalidation is handled by TanStack Query.
 
+const API_FETCH_TIMEOUT_MS = 15_000;
+const CAPTIVE_PORTAL_MESSAGE =
+  "Unexpected server response — check your Wi-Fi connection and try again.";
+
 export class ApiError extends Error {
   status: number;
 
@@ -20,38 +24,100 @@ function isAbortError(err: unknown): boolean {
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const callerSignal = init?.signal;
+  if (callerSignal?.aborted) {
+    throw callerSignal.reason instanceof Error
+      ? callerSignal.reason
+      : new DOMException("The operation was aborted.", "AbortError");
+  }
+
   const headers = new Headers(init?.headers);
   if (init?.body && typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
-  let res: Response;
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onCallerAbort = () => {
+    controller.abort(callerSignal?.reason);
+  };
+  callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, API_FETCH_TIMEOUT_MS);
+
   try {
-    res = await fetch(path, {
-      ...init,
-      headers,
-      credentials: "include",
-    });
-  } catch (err) {
-    if (isAbortError(err) || init?.signal?.aborted) {
-      throw err;
+    let res: Response;
+    try {
+      res = await fetch(path, {
+        ...init,
+        headers,
+        credentials: "include",
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (timedOut) {
+        throw new ApiError(408, "Request timed out. Check your connection and try again.");
+      }
+      if (isAbortError(err) || callerSignal?.aborted) {
+        throw err;
+      }
+      throw new ApiError(0, "Could not reach the server. Check your connection and try again.");
     }
-    throw new ApiError(0, "Could not reach the server. Check your connection and try again.");
+
+    const contentType = res.headers.get("content-type") ?? "";
+    const isJson = contentType.toLowerCase().includes("application/json");
+
+    if (!res.ok) {
+      let errData: { error?: unknown; message?: unknown } | null = null;
+      if (isJson) {
+        errData = (await res.json().catch(() => null)) as {
+          error?: unknown;
+          message?: unknown;
+        } | null;
+      }
+      const msg =
+        (typeof errData?.error === "string" && errData.error) ||
+        (typeof errData?.message === "string" && errData.message) ||
+        (res.status === 429
+          ? "Too many requests. Please wait a moment and try again."
+          : "Something went wrong. Please try again.");
+      throw new ApiError(res.status, msg);
+    }
+
+    if (res.status === 204) {
+      return null as T;
+    }
+
+    if (!isJson) {
+      throw new ApiError(502, CAPTIVE_PORTAL_MESSAGE);
+    }
+
+    let data: unknown;
+    try {
+      data = await res.json();
+    } catch (err) {
+      if (timedOut) {
+        throw new ApiError(408, "Request timed out. Check your connection and try again.");
+      }
+      if (isAbortError(err) || callerSignal?.aborted) {
+        throw err;
+      }
+      throw new ApiError(502, CAPTIVE_PORTAL_MESSAGE);
+    }
+
+    if (data === null || data === undefined) {
+      throw new ApiError(502, CAPTIVE_PORTAL_MESSAGE);
+    }
+
+    return data as T;
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    callerSignal?.removeEventListener("abort", onCallerAbort);
   }
-
-  const data = (await res.json().catch(() => null)) as
-    | { error?: string; message?: string }
-    | null;
-
-  if (!res.ok) {
-    const msg =
-      (typeof data?.error === "string" && data.error) ||
-      (typeof data?.message === "string" && data.message) ||
-      "Something went wrong. Please try again.";
-    throw new ApiError(res.status, msg);
-  }
-
-  return data as T;
 }
 
 export async function apiGet<T>(

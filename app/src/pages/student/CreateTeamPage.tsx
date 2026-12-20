@@ -66,6 +66,7 @@ export function CreateTeamPage() {
   };
 
   const onSubmit = async (values: CreateTeamFormValues) => {
+    if (createTeam.isPending) return;
     try {
       const res = await createTeam.mutateAsync({
         name: values.name,

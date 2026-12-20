@@ -33,6 +33,7 @@ export default defineSchema({
     scoreB: v.string(),
   })
     .index("by_sport", ["sport"])
+    .index("by_sport_status", ["sport", "status"])
     .index("by_team_a", ["teamAId"])
     .index("by_team_b", ["teamBId"]),
 });

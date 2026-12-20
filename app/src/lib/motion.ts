@@ -64,6 +64,14 @@ export function bindCachedPointerTilt(
   onLeave: () => void,
   options?: CachedPointerTiltOptions,
 ): () => void {
+  if (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(hover: none), (pointer: coarse)").matches
+  ) {
+    return () => {};
+  }
+
   const addTiltingClass = options?.addTiltingClass ?? true;
   const isPaused = options?.isPaused;
 

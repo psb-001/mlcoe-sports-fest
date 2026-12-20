@@ -1,9 +1,9 @@
 import { defineField, defineType } from 'sanity';
+import { SPORT_ORDER } from '../data/sports';
 
 /* Studio schemas — these define the dashboard forms editors see at
    /studio. Field names here must match the GROQ projections in
-   client.ts. Keep the sport list in sync with SPORT_ORDER in
-   src/data/sports.ts. */
+   client.ts. */
 
 export const galleryPhotoType = defineType({
   name: 'galleryPhoto',
@@ -29,7 +29,7 @@ export const galleryPhotoType = defineType({
       title: 'Sport',
       type: 'string',
       options: {
-        list: ['Cricket', 'Football', 'Volleyball', 'Kabaddi', 'Kho-Kho', 'Badminton', 'Table Tennis', 'Chess'],
+        list: [...SPORT_ORDER],
       },
     }),
     defineField({

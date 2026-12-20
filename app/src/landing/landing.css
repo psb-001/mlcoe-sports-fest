@@ -671,12 +671,30 @@ button.sports-temp-btn { cursor: pointer; }
   .sports-grid { grid-template-columns: repeat(2, 1fr); gap: 24px 18px; }
 }
 
+@media (max-width: 980px), (pointer: coarse) {
+  .nav-dock {
+    background: rgb(255 249 239 / 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .sport-dialog::backdrop {
+    background: rgb(20 18 24 / 0.72);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 @media (max-width: 800px) {
   .landing-nav {
     padding: max(20px, env(safe-area-inset-top)) max(5%, env(safe-area-inset-right)) 20px max(5%, env(safe-area-inset-left));
   }
   .hero-content { margin-top: 0; }
-  .hero-sport-img { filter: none; }
+  .hero-college-logo,
+  .hero-logo-img,
+  .hero-sport-img,
+  .sports-heading-crest,
+  .sport-art img,
+  .sport-dialog-art img { filter: none; }
   .pos-7 { left: -2%; right: auto; top: 12%; bottom: auto; width: min(29vw, 155px); transform: rotate(-9deg); }
   .pos-8 { right: 4%; left: auto; top: 16%; bottom: auto; width: min(27vw, 145px); transform: rotate(8deg); }
   .pos-1 { left: 5%; right: auto; top: 28%; bottom: auto; width: min(29vw, 150px); transform: rotate(7deg); }

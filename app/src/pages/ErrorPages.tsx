@@ -1,5 +1,5 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { signOutGlobal } from "../auth/session";
 import "../styles/app.css";
 import "./Dashboard.css";
@@ -72,23 +72,35 @@ export function BadRequestPage() {
 
 export function UnauthorizedPage({ onSignOut }: { onSignOut?: () => Promise<void> } = {}) {
   const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+
   const backToLogin = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
     try {
       if (onSignOut) await onSignOut();
       else await signOutEverywhere();
     } catch {
       /* proceed to login even if sign-out fails */
+    } finally {
+      setSigningOut(false);
     }
     navigate("/login", { replace: true });
   };
+
   return (
     <ErrorShell
       code="401"
       title="You're not signed in"
       message="Your session has ended or was never started, so we can't show that page. Sign in again with your PRN and password to continue."
     >
-      <button type="button" className="btn-p" onClick={() => void backToLogin()}>
-        Sign in again
+      <button
+        type="button"
+        className="btn-p"
+        disabled={signingOut}
+        onClick={() => void backToLogin()}
+      >
+        {signingOut ? "Signing out…" : "Sign in again"}
       </button>
       <Link className="btn-o" to="/">Back to the fest site</Link>
     </ErrorShell>
@@ -103,15 +115,22 @@ export function ForbiddenPage({
   onSignOut?: () => Promise<void>;
 } = {}) {
   const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+
   const backToLogin = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
     try {
       if (onSignOut) await onSignOut();
       else await signOutEverywhere();
     } catch {
       /* proceed to login even if sign-out fails */
+    } finally {
+      setSigningOut(false);
     }
     navigate("/login", { replace: true });
   };
+
   return (
     <ErrorShell
       code="403"
@@ -121,8 +140,13 @@ export function ForbiddenPage({
         "This account isn't registered for the fest, or doesn't have access to this page. Accounts are created by the fest organisers before the fest — there is no public sign-up."
       }
     >
-      <button type="button" className="btn-p" onClick={() => void backToLogin()}>
-        Back to login
+      <button
+        type="button"
+        className="btn-p"
+        disabled={signingOut}
+        onClick={() => void backToLogin()}
+      >
+        {signingOut ? "Signing out…" : "Back to login"}
       </button>
       <Link className="btn-o" to="/">Back to the fest site</Link>
     </ErrorShell>
@@ -172,60 +196,4 @@ export function ServerErrorPage({
       </Link>
     </ErrorShell>
   );
-}
-
-interface AppErrorBoundaryProps {
-  children: ReactNode;
-  resetKey?: string;
-}
-
-interface AppErrorBoundaryState {
-  error: Error | null;
-}
-
-/** React error boundary -> branded 500 page instead of a blank white screen.
- *  Resets automatically when `resetKey` changes (e.g. route navigation). */
-export class AppErrorBoundary extends Component<
-  AppErrorBoundaryProps,
-  AppErrorBoundaryState
-> {
-  state: AppErrorBoundaryState = { error: null };
-
-  static getDerivedStateFromError(error: Error): AppErrorBoundaryState {
-    return { error };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    // eslint-disable-next-line no-console
-    console.error("App rendered with an error:", error, info.componentStack);
-  }
-
-  componentDidUpdate(prevProps: AppErrorBoundaryProps) {
-    if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
-      // oxlint-disable-next-line react/no-did-update-set-state -- Standard ErrorBoundary reset on route change
-      this.setState({ error: null });
-    }
-  }
-
-  private resetError = () => {
-    this.setState({ error: null });
-  };
-
-  render() {
-    if (this.state.error) {
-      return (
-        <ServerErrorPage
-          message="The page crashed while loading. Reloading usually fixes it — your data is safe on the server."
-          onNavigateHome={this.resetError}
-        />
-      );
-    }
-    return this.props.children;
-  }
-}
-
-/** Route-aware wrapper so navigating away from a crashed page recovers cleanly. */
-export function RouteErrorBoundary({ children }: { children: ReactNode }) {
-  const location = useLocation();
-  return <AppErrorBoundary resetKey={location.pathname}>{children}</AppErrorBoundary>;
 }

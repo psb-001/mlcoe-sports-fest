@@ -62,12 +62,15 @@
 .gallery-no-results { color: var(--ink); padding: 40px 0; }
 .gallery-error { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 24px 26px; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px 0 var(--ink); }
 .gallery-error p { margin: 0; font-weight: 600; color: var(--muted); }
-.gallery-retry { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 999px; background: var(--canary); box-shadow: 3px 3px 0 var(--ink); color: var(--ink); font: 800 13px var(--font-display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: translate .18s ease, box-shadow .18s ease; }
-.gallery-retry:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ink); }
+.gallery-retry,
+.gallery-load-more { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 2px solid var(--ink); border-radius: 999px; background: var(--canary); box-shadow: 3px 3px 0 var(--ink); color: var(--ink); font: 800 13px var(--font-display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: translate .18s ease, box-shadow .18s ease; }
+.gallery-retry:hover,
+.gallery-load-more:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ink); }
+.gallery-load-more-wrap { display: flex; justify-content: center; margin-top: 28px; }
 .gallery-dialog { width: min(1100px, calc(100% - 32px)); max-width: none; max-height: 94dvh; padding: 0; border: 0; background: transparent; color: var(--ink); overflow: auto; }.gallery-dialog::backdrop { background: rgb(20 18 24 / .78); }
 .gallery-viewer { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 240px; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 20px; overflow: hidden; box-shadow: 10px 10px 0 var(--ink); }.gallery-viewer > img { width: 100%; max-height: 85dvh; object-fit: contain; background: var(--ink); }.gallery-viewer-info { padding: 70px 24px 24px; }.gallery-viewer-info span { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }.gallery-viewer-info p { font-size: 20px; font-weight: 700; }.gallery-close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--ink); border-radius: 50%; background: var(--canary); color: var(--ink); cursor: pointer; }
 .gallery-page :focus-visible { outline: 3px solid var(--canary); outline-offset: 4px; }
-@media (max-width: 800px) { .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.gallery-empty-grid { grid-template-columns: repeat(2, 1fr); }.gallery-empty-grid span:nth-child(n+3) { display: none; }.gallery-intro { align-items: start; flex-direction: column; gap: 24px; }.gallery-intro > p { max-width: 420px; } }
+@media (max-width: 800px) { .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.gallery-intro { align-items: start; flex-direction: column; gap: 24px; }.gallery-intro > p { max-width: 420px; } }
 @media (max-width: 480px) { .gallery-header { padding: 16px; }.gallery-home { font-size: 0; width: 44px; padding: 0; justify-content: center; }.gallery-nav a { padding: 0 12px; font-size: 13px; }.gallery-content { padding-top: 55px; }.gallery-empty { min-height: 380px; }.gallery-empty-message { margin: 15px; padding: 24px 16px; }.gallery-viewer { grid-template-columns: 1fr; }.gallery-viewer > img { max-height: 65dvh; }.gallery-viewer-info { padding: 20px; } }
 @media (prefers-reduced-motion: reduce) { .gallery-photo img { transition: none; } }
 
@@ -87,5 +90,5 @@
   .gallery-intro-side p { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .g-frame-card, .g-frame-icon, .g-frame-star, .gallery-card, .gallery-corner-star, .gallery-empty-message a, .gallery-retry { transition: none; }
+  .g-frame-card, .g-frame-icon, .g-frame-star, .gallery-card, .gallery-corner-star, .gallery-empty-message a, .gallery-retry, .gallery-load-more { transition: none; }
 }

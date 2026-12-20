@@ -18,19 +18,20 @@ export function AppShell() {
   const location = useLocation();
   const key = activeKey(location.pathname);
   const me = useMe();
-  const { data: myTeams } = useMyTeamsQuery(Boolean(me));
+  const { data: myTeams, isError: myTeamsError } = useMyTeamsQuery(Boolean(me));
 
-  const pendingCount = (myTeams ?? []).reduce((sum, t) => sum + t.pendingCount, 0);
+  const safeMyTeams = !myTeamsError && Array.isArray(myTeams) ? myTeams : [];
+  const pendingCount = safeMyTeams.reduce((sum, t) => sum + (t.pendingCount ?? 0), 0);
   const myTeamId =
-    myTeams?.find((t) => t.myRole === "captain")?._id ?? myTeams?.[0]?._id ?? null;
+    safeMyTeams.find((t) => t.myRole === "captain")?._id ?? safeMyTeams[0]?._id ?? null;
 
   const routeTeamId = location.pathname.match(/^\/app\/team\/([^/]+)/)?.[1];
   const validRouteTeam = routeTeamId && TEAM_ID_RE.test(routeTeamId) ? routeTeamId : undefined;
-  const { data: teamDetail } = useTeamDetailQuery(validRouteTeam);
+  const { data: teamDetail, isError: teamDetailError } = useTeamDetailQuery(validRouteTeam);
 
   const teamTitle = useMemo(
-    () => (validRouteTeam ? (teamDetail?.team.name ?? "Team") : null),
-    [validRouteTeam, teamDetail],
+    () => (validRouteTeam ? (!teamDetailError && teamDetail?.team.name ? teamDetail.team.name : "Team") : null),
+    [validRouteTeam, teamDetail, teamDetailError],
   );
 
   const title =

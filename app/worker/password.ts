@@ -2,12 +2,22 @@
 // Runs natively in C++ via crypto.subtle at 100,000 iterations (<1ms JS CPU time)
 // so 300+ concurrent logins stay comfortably inside the 10ms Workers Free CPU budget.
 
+import { PBKDF2_HASH_REGEX } from "./lib";
+
 const SCHEME = "pbkdf2_sha256";
 const PBKDF2_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const KEY_BYTES = 32;
 
 const encoder = new TextEncoder();
+
+/** Validate a stored or precomputed `pbkdf2_sha256$<iter>$<salt>$<key>` hash string. */
+export function isValidPbkdf2Hash(hash: string): boolean {
+  const match = PBKDF2_HASH_REGEX.exec(hash);
+  if (!match) return false;
+  const iterations = Number.parseInt(match[1], 10);
+  return Number.isFinite(iterations) && iterations >= 1_000 && iterations <= PBKDF2_ITERATIONS;
+}
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = "";

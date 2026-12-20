@@ -9,7 +9,10 @@
      the website can read it without a token (never ship a token to
      the browser). */
 
+import { ApiError } from '../api/client';
+
 export const SANITY_API_VERSION = '2025-02-06';
+const SANITY_FETCH_TIMEOUT_MS = 10_000;
 
 const rawProjectId = (import.meta.env.VITE_SANITY_PROJECT_ID as string | undefined)?.trim();
 export const SANITY_PROJECT_ID =
@@ -52,11 +55,13 @@ export interface SanityImageUrlOptions {
 }
 
 const IMAGE_ASSET_REF_RE = /^image-([a-zA-Z0-9_-]+)-(\d+)x(\d+)-([a-z0-9]+)$/i;
+const IMAGE_URL_DIMS_RE = /-(\d+)x(\d+)\.[a-z0-9]+$/i;
 
 function extractAssetRef(source: SanityImageSource | null | undefined): {
   ref?: string;
   directUrl?: string;
   hotspot?: { x: number; y: number };
+  crop?: { top: number; bottom: number; left: number; right: number };
 } {
   if (!source) return {};
   if (typeof source === 'string') {
@@ -70,26 +75,58 @@ function extractAssetRef(source: SanityImageSource | null | undefined): {
   const obj = source as SanityImageObject & SanityImageAssetRef;
   const asset = obj.asset ?? obj;
   const hotspot =
-    obj.hotspot && typeof obj.hotspot.x === 'number' && typeof obj.hotspot.y === 'number'
+    obj.hotspot &&
+    typeof obj.hotspot.x === 'number' &&
+    Number.isFinite(obj.hotspot.x) &&
+    typeof obj.hotspot.y === 'number' &&
+    Number.isFinite(obj.hotspot.y)
       ? { x: obj.hotspot.x, y: obj.hotspot.y }
+      : undefined;
+  const crop =
+    obj.crop &&
+    typeof obj.crop.top === 'number' &&
+    Number.isFinite(obj.crop.top) &&
+    typeof obj.crop.bottom === 'number' &&
+    Number.isFinite(obj.crop.bottom) &&
+    typeof obj.crop.left === 'number' &&
+    Number.isFinite(obj.crop.left) &&
+    typeof obj.crop.right === 'number' &&
+    Number.isFinite(obj.crop.right)
+      ? {
+          top: obj.crop.top,
+          bottom: obj.crop.bottom,
+          left: obj.crop.left,
+          right: obj.crop.right,
+        }
       : undefined;
   return {
     ref: asset?._ref || asset?._id || undefined,
     directUrl: asset?.url || undefined,
     hotspot,
+    crop,
   };
 }
 
-function parseImageDimensions(ref?: string): { width: number; height: number } | null {
-  if (!ref) return null;
-  const match = IMAGE_ASSET_REF_RE.exec(ref);
+function parseImageDimensions(
+  ref?: string,
+  pathname?: string,
+): { width: number; height: number } | null {
+  const match = ref
+    ? IMAGE_ASSET_REF_RE.exec(ref)
+    : pathname
+      ? IMAGE_URL_DIMS_RE.exec(pathname)
+      : null;
   if (!match) return null;
-  const width = Number(match[2]);
-  const height = Number(match[3]);
+  const width = Number(ref ? match[2] : match[1]);
+  const height = Number(ref ? match[3] : match[2]);
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     return null;
   }
   return { width, height };
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
 }
 
 /**
@@ -101,7 +138,7 @@ export function sanityImageUrl(
   source: SanityImageSource | null | undefined,
   options: SanityImageUrlOptions = {},
 ): string {
-  const { ref, directUrl, hotspot } = extractAssetRef(source);
+  const { ref, directUrl, hotspot, crop } = extractAssetRef(source);
 
   let baseUrl = '';
   if (directUrl) {
@@ -122,6 +159,24 @@ export function sanityImageUrl(
     return '';
   }
 
+  const dims = parseImageDimensions(ref, url.pathname);
+  let cropRect: { left: number; top: number; width: number; height: number } | null = null;
+
+  if (crop && dims) {
+    const left = Math.max(0, Math.round(crop.left * dims.width));
+    const top = Math.max(0, Math.round(crop.top * dims.height));
+    const rectWidth = Math.round(dims.width - crop.left * dims.width - crop.right * dims.width);
+    const rectHeight = Math.round(dims.height - crop.top * dims.height - crop.bottom * dims.height);
+    if (
+      rectWidth > 0 &&
+      rectHeight > 0 &&
+      (left > 0 || top > 0 || rectWidth < dims.width || rectHeight < dims.height)
+    ) {
+      cropRect = { left, top, width: rectWidth, height: rectHeight };
+      url.searchParams.set('rect', `${left},${top},${rectWidth},${rectHeight}`);
+    }
+  }
+
   if (options.width && Number.isFinite(options.width) && options.width > 0) {
     url.searchParams.set('w', String(Math.round(options.width)));
   }
@@ -136,9 +191,17 @@ export function sanityImageUrl(
   url.searchParams.set('fit', fit);
 
   if (fit === 'crop' && hotspot && options.width && options.height) {
+    const fpX =
+      cropRect && dims
+        ? clamp01((hotspot.x * dims.width - cropRect.left) / cropRect.width)
+        : clamp01(hotspot.x);
+    const fpY =
+      cropRect && dims
+        ? clamp01((hotspot.y * dims.height - cropRect.top) / cropRect.height)
+        : clamp01(hotspot.y);
     url.searchParams.set('crop', 'focalpoint');
-    url.searchParams.set('fp-x', hotspot.x.toFixed(4));
-    url.searchParams.set('fp-y', hotspot.y.toFixed(4));
+    url.searchParams.set('fp-x', fpX.toFixed(4));
+    url.searchParams.set('fp-y', fpY.toFixed(4));
   }
 
   if (options.auto !== false) {
@@ -150,33 +213,101 @@ export function sanityImageUrl(
 
 /* ---------- Native GROQ Fetch Client ---------- */
 
+function isAbortError(err: unknown): boolean {
+  return (
+    (err instanceof DOMException && err.name === 'AbortError') ||
+    (err instanceof Error && err.name === 'AbortError')
+  );
+}
+
 export async function fetchGroq<T>(query: string, signal?: AbortSignal): Promise<T> {
   if (!SANITY_PROJECT_ID) {
-    throw new Error('Sanity is not configured (VITE_SANITY_PROJECT_ID is missing)');
+    throw new ApiError(400, 'Sanity is not configured (VITE_SANITY_PROJECT_ID is missing)');
+  }
+
+  if (signal?.aborted) {
+    throw signal.reason instanceof Error
+      ? signal.reason
+      : new DOMException('The operation was aborted.', 'AbortError');
   }
 
   const endpoint = new URL(
-    `https://${SANITY_PROJECT_ID}.apicdn.sanity.co/v${SANITY_API_VERSION}/data/query/${encodeURIComponent(SANITY_DATASET)}`,
+    `https://${SANITY_PROJECT_ID}.apicdn.sanity.io/v${SANITY_API_VERSION}/data/query/${encodeURIComponent(SANITY_DATASET)}`,
   );
   endpoint.searchParams.set('query', query);
   endpoint.searchParams.set('perspective', 'published');
 
-  const response = await fetch(endpoint.toString(), {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
+  const controller = new AbortController();
+  let timedOut = false;
 
-  if (!response.ok) {
-    throw new Error(`Sanity query failed (${response.status} ${response.statusText})`);
+  const onCallerAbort = () => {
+    controller.abort(signal?.reason);
+  };
+  signal?.addEventListener('abort', onCallerAbort, { once: true });
+
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, SANITY_FETCH_TIMEOUT_MS);
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(endpoint.toString(), {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (timedOut) {
+        throw new ApiError(408, 'Content request timed out. Check your connection and try again.');
+      }
+      if (isAbortError(err) || signal?.aborted) {
+        throw err;
+      }
+      throw new ApiError(0, 'Could not reach the content server. Check your connection and try again.');
+    }
+
+    if (!response.ok) {
+      throw new ApiError(
+        response.status,
+        `Sanity query failed (${response.status}${response.statusText ? ` ${response.statusText}` : ''})`,
+      );
+    }
+
+    const contentType = response.headers.get('content-type') ?? '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      throw new ApiError(
+        502,
+        'Unexpected content server response — check your Wi-Fi connection and try again.',
+      );
+    }
+
+    let payload: { result?: T } | null;
+    try {
+      payload = (await response.json()) as { result?: T } | null;
+    } catch (err) {
+      if (timedOut) {
+        throw new ApiError(408, 'Content request timed out. Check your connection and try again.');
+      }
+      if (isAbortError(err) || signal?.aborted) {
+        throw err;
+      }
+      throw new ApiError(
+        502,
+        'Unexpected content server response — check your Wi-Fi connection and try again.',
+      );
+    }
+
+    if (!payload || typeof payload !== 'object' || payload.result === undefined) {
+      throw new ApiError(502, 'Sanity query response missing result payload');
+    }
+
+    return payload.result;
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onCallerAbort);
   }
-
-  const payload = (await response.json()) as { result?: T };
-  if (payload.result === undefined) {
-    throw new Error('Sanity query response missing result payload');
-  }
-
-  return payload.result;
 }
 
 /* ---------- Gallery ---------- */
@@ -205,7 +336,7 @@ type RawGalleryPhoto = {
 };
 
 const GALLERY_GROQ =
-  '*[_type == "galleryPhoto" && defined(image)] | order(order asc, _createdAt asc) { _id, title, sport, year, alt, image }';
+  '*[_type == "galleryPhoto" && defined(image)] | order(order asc, _createdAt asc) [0...150] { _id, title, sport, year, alt, image }';
 
 /**
  * Returns `null` when Sanity is not configured; otherwise returns published
@@ -267,7 +398,7 @@ type RawVolunteer = {
 };
 
 const VOLUNTEERS_GROQ =
-  '*[_type == "volunteer"] | order(group asc, order asc, _createdAt asc) { _id, name, role, group, phone, image }';
+  '*[_type == "volunteer"] | order(group asc, order asc, _createdAt asc) [0...150] { _id, name, role, group, phone, image }';
 
 /** Same configuration & error contract as `fetchGalleryPhotos`. */
 export async function fetchVolunteers(

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Check, Clock, Lock, Phone, Trash2, UserMinus, X } from "lucide-react";
+import { apiErrorMessage } from "../../api/client";
 import {
   useDecideJoinRequestMutation,
   useDeleteTeamMutation,
@@ -14,13 +15,33 @@ import { TEAM_ID_RE, tintOf, yearLabel } from "../../data/sports";
 
 export function TeamDetailPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const validId = id && TEAM_ID_RE.test(id) ? id : undefined;
+  return <TeamDetailContent key={validId ?? "none"} validId={validId} />;
+}
 
-  const { data, isPending, error } = useTeamDetailQuery(validId);
+function TeamDetailContent({ validId }: { validId: string | undefined }) {
+  const navigate = useNavigate();
+
+  const [deletedTeamId, setDeletedTeamId] = useState<string | null>(null);
+  const isDeletedThisTeam = Boolean(validId && deletedTeamId === validId);
+
+  const {
+    data,
+    isPending,
+    isFetching,
+    error,
+    refetch,
+  } = useTeamDetailQuery(isDeletedThisTeam ? undefined : validId);
   const team = data?.team;
   const isCaptain = team?.myRelation === "captain";
-  const { data: requests, isPending: requestsPending } = useJoinRequestsQuery(validId, isCaptain);
+  const {
+    data: requests,
+    isPending: requestsPending,
+    isFetching: requestsFetching,
+    isError: requestsIsError,
+    error: requestsError,
+    refetch: refetchRequests,
+  } = useJoinRequestsQuery(isDeletedThisTeam ? undefined : validId, isCaptain);
 
   const sendJoin = useSendJoinRequestMutation();
   const decideRequest = useDecideJoinRequestMutation(validId ?? "");
@@ -29,6 +50,10 @@ export function TeamDetailPage() {
 
   const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+
+  const decidingRef = useRef<Set<string>>(new Set());
+  const [decidingIds, setDecidingIds] = useState<Set<string>>(() => new Set());
+  const kickingRef = useRef<Set<string>>(new Set());
 
   if (!validId) {
     return (
@@ -43,7 +68,17 @@ export function TeamDetailPage() {
     );
   }
 
-  if (isPending) {
+  if (isDeletedThisTeam) {
+    return (
+      <main className="maincol">
+        <p role="status" style={{ color: "var(--muted)", fontWeight: 700 }}>
+          Redirecting to feed…
+        </p>
+      </main>
+    );
+  }
+
+  if (isPending && !data) {
     return (
       <main className="maincol">
         <p role="status" style={{ color: "var(--muted)", fontWeight: 700 }}>
@@ -54,18 +89,31 @@ export function TeamDetailPage() {
   }
 
   if (error || !data || !team) {
+    const isNotFoundOrForbidden = error && (error.status === 404 || error.status === 403);
     const message =
-      error && error.status !== 404 && error.status !== 403
-        ? error.message
+      error && !isNotFoundOrForbidden
+        ? apiErrorMessage(error)
         : "This team doesn’t exist or isn’t in your branch.";
     return (
       <main className="maincol">
         <p role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>
           {message}
         </p>
-        <Link to="/app" style={{ fontWeight: 800, color: "var(--ink)" }}>
-          ← Back to feed
-        </Link>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          {!isNotFoundOrForbidden ? (
+            <button
+              type="button"
+              className="btn-p"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              {isFetching ? "Retrying…" : "Retry"}
+            </button>
+          ) : null}
+          <Link to="/app" style={{ fontWeight: 800, color: "var(--ink)" }}>
+            ← Back to feed
+          </Link>
+        </div>
       </main>
     );
   }
@@ -78,22 +126,43 @@ export function TeamDetailPage() {
   const pendingCount = (requests ?? []).filter((r) => r.status === "pending").length;
 
   const handleJoin = () => {
+    if (sendJoin.isPending) return;
     sendJoin.mutate(team._id);
   };
 
   const handleDecide = (requestId: string, decision: "approved" | "declined") => {
-    decideRequest.mutate({ requestId, decision });
+    if (decidingRef.current.has(requestId)) return;
+    decidingRef.current.add(requestId);
+    setDecidingIds(new Set(decidingRef.current));
+    decideRequest.mutate(
+      { requestId, decision },
+      {
+        onSettled: () => {
+          decidingRef.current.delete(requestId);
+          setDecidingIds(new Set(decidingRef.current));
+        },
+      },
+    );
   };
 
   const handleKick = (userId: string) => {
+    if (kickingRef.current.has(userId)) return;
+    kickingRef.current.add(userId);
     kickMember.mutate(userId, {
-      onSettled: () => setConfirmKickId(null),
+      onSettled: () => {
+        kickingRef.current.delete(userId);
+        setConfirmKickId(null);
+      },
     });
   };
 
   const handleDeleteTeam = () => {
+    if (deleteTeam.isPending) return;
     deleteTeam.mutate(team._id, {
-      onSuccess: () => navigate("/app", { replace: true }),
+      onSuccess: () => {
+        setDeletedTeamId(team._id);
+        navigate("/app", { replace: true });
+      },
     });
   };
 
@@ -286,18 +355,46 @@ export function TeamDetailPage() {
               </h2>
               <span className="nav-badge">{pendingCount}</span>
             </div>
+            {requestsIsError ? (
+              <div
+                role="alert"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  padding: "12px 14px",
+                  border: "1.5px solid var(--danger)",
+                  borderRadius: 12,
+                  background: "#fdf0f0",
+                }}
+              >
+                <span style={{ color: "var(--danger)", fontWeight: 700, fontSize: 14 }}>
+                  {apiErrorMessage(requestsError)}
+                </span>
+                <button
+                  type="button"
+                  className="btn-o"
+                  style={{ height: 34, padding: "0 14px", fontSize: 13 }}
+                  disabled={requestsFetching}
+                  onClick={() => void refetchRequests()}
+                >
+                  {requestsFetching ? "Retrying…" : "Retry"}
+                </button>
+              </div>
+            ) : null}
             {requestsPending && !requests ? (
               <p role="status" style={{ margin: 0, color: "var(--muted)", fontWeight: 700 }}>
                 Loading requests…
               </p>
-            ) : !requests || requests.length === 0 ? (
+            ) : !requestsIsError && (!requests || requests.length === 0) ? (
               <p style={{ margin: 0, color: "var(--muted)" }}>No join requests yet.</p>
-            ) : (
-              requests.map((r) => {
+            ) : (requests ?? []).length > 0 ? (
+              (requests ?? []).map((r) => {
                 const s = r.student;
                 const decision = r.status;
-                const decidingThis =
-                  decideRequest.isPending && decideRequest.variables?.requestId === r._id;
+                const decidingThis = decidingIds.has(r._id);
                 return (
                   <div className="req-card" key={r._id}>
                     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -330,7 +427,7 @@ export function TeamDetailPage() {
                             style={{ verticalAlign: "-2px", marginRight: 4 }}
                             aria-hidden="true"
                           />{" "}
-                          Approve
+                          {decidingThis ? "Working…" : "Approve"}
                         </button>
                         <button
                           type="button"
@@ -343,7 +440,7 @@ export function TeamDetailPage() {
                             style={{ verticalAlign: "-2px", marginRight: 4 }}
                             aria-hidden="true"
                           />{" "}
-                          Reject
+                          {decidingThis ? "Working…" : "Reject"}
                         </button>
                       </div>
                     ) : (
@@ -371,7 +468,7 @@ export function TeamDetailPage() {
                   </div>
                 );
               })
-            )}
+            ) : null}
             <small className="note">
               Phone shows <b style={{ color: "var(--ink)" }}>only to this team&apos;s captain + admins</b>
               . Call them, confirm, approve - slot fills instantly everywhere.

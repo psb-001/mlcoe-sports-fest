@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,10 +6,11 @@ import { ChevronRight, LogOut } from "lucide-react";
 import { apiErrorMessage } from "../../api/client";
 import {
   useChangePasswordMutation,
+  useMeQuery,
   useMyTeamsQuery,
   useUpdateProfileMutation,
 } from "../../api/queries";
-import { useMe, useSignOut } from "../../auth/session";
+import { useSignOut } from "../../auth/session";
 import { PasswordField } from "../../components/PasswordField";
 import { Avatar, LockedField } from "../../components/ui";
 import { tintOf, yearLabel } from "../../data/sports";
@@ -21,14 +22,23 @@ import {
 } from "../../lib/schemas";
 
 export function ProfilePage() {
-  const me = useMe();
+  const meQuery = useMeQuery(true);
+  const me = meQuery.data;
   const signOut = useSignOut();
   const phoneId = useId();
-  const { data: myTeams, isPending: myTeamsPending } = useMyTeamsQuery(Boolean(me));
+  const {
+    data: myTeams,
+    isPending: myTeamsPending,
+    isFetching: myTeamsFetching,
+    isError: myTeamsIsError,
+    error: myTeamsError,
+    refetch: refetchMyTeams,
+  } = useMyTeamsQuery(Boolean(me));
 
   const updateProfile = useUpdateProfileMutation();
   const changePassword = useChangePasswordMutation();
 
+  const [signingOut, setSigningOut] = useState(false);
   const [profileServerError, setProfileServerError] = useState<string | null>(null);
   const [pwdServerError, setPwdServerError] = useState<string | null>(null);
 
@@ -36,7 +46,7 @@ export function ProfilePage() {
     register: registerPhone,
     handleSubmit: handlePhoneSubmit,
     reset: resetPhone,
-    formState: { errors: phoneErrors },
+    formState: { errors: phoneErrors, isDirty: phoneIsDirty },
   } = useForm<PhoneProfileFormValues>({
     resolver: zodResolver(phoneProfileSchema),
     defaultValues: {
@@ -60,13 +70,47 @@ export function ProfilePage() {
 
   const meId = me?._id;
   const mePhone = me?.phone ?? "";
+  const prevMeIdRef = useRef<string | undefined>(meId);
   useEffect(() => {
-    if (meId) {
+    if (!meId) return;
+    const userChanged = prevMeIdRef.current !== meId;
+    prevMeIdRef.current = meId;
+    if (userChanged || !phoneIsDirty) {
       resetPhone({ phone: mePhone });
     }
-  }, [meId, mePhone, resetPhone]);
+  }, [meId, mePhone, phoneIsDirty, resetPhone]);
 
-  if (me === undefined) {
+  if (meQuery.isError && !me) {
+    return (
+      <main className="maincol">
+        <div
+          className="infostrip"
+          role="alert"
+          style={{
+            borderColor: "var(--danger)",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 12,
+          }}
+        >
+          <span style={{ color: "var(--danger)", fontWeight: 700 }}>
+            {apiErrorMessage(meQuery.error)}
+          </span>
+          <button
+            type="button"
+            className="btn-p"
+            disabled={meQuery.isFetching}
+            onClick={() => void meQuery.refetch()}
+          >
+            {meQuery.isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (meQuery.isPending && !me) {
     return (
       <main className="maincol">
         <p role="status" style={{ color: "var(--muted)", fontWeight: 700 }}>
@@ -77,10 +121,17 @@ export function ProfilePage() {
   }
   if (!me) return null;
 
+  const handleSignOut = () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    void signOut("/login").finally(() => setSigningOut(false));
+  };
+
   const onSaveProfile = async (values: PhoneProfileFormValues) => {
     setProfileServerError(null);
     try {
-      await updateProfile.mutateAsync({ phone: values.phone });
+      const updated = await updateProfile.mutateAsync({ phone: values.phone });
+      resetPhone({ phone: updated.phone ?? values.phone });
     } catch (err) {
       setProfileServerError(apiErrorMessage(err));
     }
@@ -114,13 +165,18 @@ export function ProfilePage() {
             <em>Profile</em>
           </h1>
         </div>
-        <button type="button" className="btn-o" onClick={() => void signOut("/login")}>
+        <button
+          type="button"
+          className="btn-o"
+          disabled={signingOut}
+          onClick={handleSignOut}
+        >
           <LogOut
             size={15}
             style={{ verticalAlign: "-2px", marginRight: 6 }}
             aria-hidden="true"
           />{" "}
-          Log out
+          {signingOut ? "Logging out…" : "Log out"}
         </button>
       </div>
 
@@ -266,16 +322,45 @@ export function ProfilePage() {
                 </span>
               ) : null}
             </div>
+            {myTeamsIsError ? (
+              <div
+                role="alert"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  padding: "12px 14px",
+                  border: "1.5px solid var(--danger)",
+                  borderRadius: 12,
+                  background: "#fdf0f0",
+                }}
+              >
+                <span style={{ color: "var(--danger)", fontWeight: 700, fontSize: 14 }}>
+                  {apiErrorMessage(myTeamsError)}
+                </span>
+                <button
+                  type="button"
+                  className="btn-o"
+                  style={{ height: 34, padding: "0 14px", fontSize: 13 }}
+                  disabled={myTeamsFetching}
+                  onClick={() => void refetchMyTeams()}
+                >
+                  {myTeamsFetching ? "Retrying…" : "Retry"}
+                </button>
+              </div>
+            ) : null}
             {myTeamsPending && !myTeams ? (
               <p role="status" style={{ margin: 0, color: "var(--muted)", fontWeight: 700 }}>
                 Loading your teams…
               </p>
-            ) : !myTeams || myTeams.length === 0 ? (
+            ) : !myTeamsIsError && (!myTeams || myTeams.length === 0) ? (
               <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.55 }}>
                 No teams yet — join one from the feed or create your own.
               </p>
-            ) : (
-              myTeams.map((t) => (
+            ) : (myTeams ?? []).length > 0 ? (
+              (myTeams ?? []).map((t) => (
                 <Link key={t._id} to={`/app/team/${t._id}`} className="myteam-row">
                   <span
                     style={{
@@ -300,7 +385,7 @@ export function ProfilePage() {
                   <ChevronRight size={16} color="var(--muted)" aria-hidden="true" />
                 </Link>
               ))
-            )}
+            ) : null}
           </section>
         </div>
       </div>

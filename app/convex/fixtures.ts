@@ -74,12 +74,13 @@ async function validateFixture(ctx: Ctx, args: FixtureArgs, excludeId?: string) 
   const pair = new Set([teamAId, teamBId]);
   // Both teams in both positions: a reversed fixture (B vs A) is the same
   // pairing and must be caught too, not just identical A/B order.
-  const candidates = [
-    ...(await ctx.db.query("fixtures").withIndex("by_team_a", (q) => q.eq("teamAId", teamAId)).collect()),
-    ...(await ctx.db.query("fixtures").withIndex("by_team_b", (q) => q.eq("teamBId", teamBId)).collect()),
-    ...(await ctx.db.query("fixtures").withIndex("by_team_a", (q) => q.eq("teamAId", teamBId)).collect()),
-    ...(await ctx.db.query("fixtures").withIndex("by_team_b", (q) => q.eq("teamBId", teamAId)).collect()),
-  ];
+  const [aAsA, bAsB, bAsA, aAsB] = await Promise.all([
+    ctx.db.query("fixtures").withIndex("by_team_a", (q) => q.eq("teamAId", teamAId)).collect(),
+    ctx.db.query("fixtures").withIndex("by_team_b", (q) => q.eq("teamBId", teamBId)).collect(),
+    ctx.db.query("fixtures").withIndex("by_team_a", (q) => q.eq("teamAId", teamBId)).collect(),
+    ctx.db.query("fixtures").withIndex("by_team_b", (q) => q.eq("teamBId", teamAId)).collect(),
+  ]);
+  const candidates = [...aAsA, ...bAsB, ...bAsA, ...aAsB];
   const seen = new Set<string>();
   for (const f of candidates) {
     if (f._id === excludeId || seen.has(f._id)) continue;
@@ -122,7 +123,7 @@ export const listPublicBySport = query({
       .query("fixtures")
       .withIndex("by_sport", (q) => q.eq("sport", args.sport))
       .order("desc")
-      .collect();
+      .take(100);
     return rows.map((f) => ({
       _id: f._id,
       _creationTime: f._creationTime,
@@ -140,11 +141,11 @@ export const listPublicBySport = query({
   },
 });
 
-/** Admin read for the dashboard. */
+/** Admin & scorer read for the dashboard. */
 export const listAdmin = query({
   args: { sport: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    await requireAdmin(ctx);
+    await requireScorer(ctx);
     const q = args.sport
       ? ctx.db.query("fixtures").withIndex("by_sport", (q) => q.eq("sport", args.sport!))
       : ctx.db.query("fixtures");

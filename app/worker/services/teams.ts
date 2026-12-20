@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import {
   type AppDb,
   type FormatRow,
@@ -54,23 +54,48 @@ export interface JoinRequestRow {
   phone: string | null;
 }
 
+interface StudentLookupRow {
+  id: string;
+  name: string;
+  initials: string;
+  branch: string;
+  year: string;
+  roll: string;
+  phone?: string | null;
+}
+
 /**
  * Chunk `IN (...)` queries to stay safely below Cloudflare D1's 100-bind-parameter
- * limit per SQL statement while executing in a single query for typical sizes.
+ * limit per SQL statement while executing chunks in parallel (bounded concurrency).
  */
 export async function queryInChunks<T, R>(
   items: readonly T[],
   runChunk: (chunk: T[]) => Promise<R[]>,
   chunkSize = 80,
+  concurrency = 4,
 ): Promise<R[]> {
   if (items.length === 0) return [];
   if (items.length <= chunkSize) return runChunk([...items]);
-  const out: R[] = [];
+
+  const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += chunkSize) {
-    const rows = await runChunk(items.slice(i, i + chunkSize));
-    out.push(...rows);
+    chunks.push(items.slice(i, i + chunkSize));
   }
-  return out;
+
+  const results: R[][] = new Array(chunks.length);
+  let nextIdx = 0;
+  const workerCount = Math.min(concurrency, chunks.length);
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIdx < chunks.length) {
+        const current = nextIdx++;
+        results[current] = await runChunk(chunks[current]);
+      }
+    }),
+  );
+
+  return results.flat();
 }
 
 export async function getFormat(db: AppDb, code: string): Promise<FormatRow | null> {
@@ -119,8 +144,11 @@ export async function teamIsFull(db: AppDb, team: TeamRow): Promise<boolean> {
 }
 
 /**
- * Batch-enrich a list of teams with ZERO N+1 queries (4 total queries for up to
- * 80 teams: sport_formats, team_members, students, join_requests).
+ * Batch-enrich a list of teams with ZERO N+1 queries and minimal join_requests fan-out:
+ * - Viewer's own join requests are queried strictly by `student_id = viewer.id`.
+ * - Pending counts are aggregated via `GROUP BY team_id` ONLY for teams the viewer captains
+ *   (or all teams for admin), hitting the partial index `idx_join_requests_pending_team`.
+ * - Only public student columns are selected (plus `phone` solely when `includeCaptainPhone` is true).
  */
 export async function enrichTeamsBatch(
   db: AppDb,
@@ -132,31 +160,50 @@ export async function enrichTeamsBatch(
 
   const teamIds = Array.from(new Set(teamList.map((t) => t.id)));
   const formatCodes = Array.from(new Set(teamList.map((t) => t.formatCode)));
+  const captainTeamIds =
+    viewer.role === "admin"
+      ? teamIds
+      : Array.from(new Set(teamList.filter((t) => t.captainId === viewer.id).map((t) => t.id)));
 
-  // 1. Load sport formats + team members + relevant join requests in parallel
-  const [formatRows, memberRows, requestRows] = await Promise.all([
+  // 1. Load sport formats, team members, viewer's own join requests, and captain-only pending counts in parallel.
+  const [formatRows, memberRows, viewerRequestRows, pendingCountRows] = await Promise.all([
     queryInChunks(formatCodes, (chunk) =>
       db.select().from(sportFormats).where(inArray(sportFormats.code, chunk)),
     ),
     queryInChunks(teamIds, (chunk) =>
       db
-        .select()
+        .select({
+          teamId: teamMembers.teamId,
+          userId: teamMembers.userId,
+          isCaptain: teamMembers.isCaptain,
+          createdAt: teamMembers.createdAt,
+        })
         .from(teamMembers)
         .where(inArray(teamMembers.teamId, chunk))
         .orderBy(asc(teamMembers.createdAt)),
     ),
     queryInChunks(teamIds, (chunk) =>
       db
-        .select()
+        .select({
+          teamId: joinRequests.teamId,
+          status: joinRequests.status,
+        })
         .from(joinRequests)
-        .where(
-          and(
-            inArray(joinRequests.teamId, chunk),
-            or(eq(joinRequests.studentId, viewer.id), eq(joinRequests.status, "pending")),
-          ),
-        )
+        .where(and(eq(joinRequests.studentId, viewer.id), inArray(joinRequests.teamId, chunk)))
         .orderBy(desc(joinRequests.createdAt)),
     ),
+    captainTeamIds.length > 0
+      ? queryInChunks(captainTeamIds, (chunk) =>
+          db
+            .select({
+              teamId: joinRequests.teamId,
+              cnt: count(),
+            })
+            .from(joinRequests)
+            .where(and(eq(joinRequests.status, "pending"), inArray(joinRequests.teamId, chunk)))
+            .groupBy(joinRequests.teamId),
+        )
+      : Promise.resolve([]),
   ]);
 
   const formatByCode = new Map<string, FormatRow>();
@@ -177,31 +224,58 @@ export async function enrichTeamsBatch(
     }
   }
 
-  // 2. Load all needed students (captains + preview members) in one batch query
+  // 2. Load ONLY public student columns (+ phone strictly when includeCaptainPhone is requested).
+  const includeCaptainPhone = opts?.includeCaptainPhone === true;
   const studentIdSet = new Set<string>();
   for (const t of teamList) studentIdSet.add(t.captainId);
   for (const ids of previewIdsByTeam.values()) {
     for (const id of ids) studentIdSet.add(id);
   }
-  const studentRows = await queryInChunks(Array.from(studentIdSet), (chunk) =>
-    db.select().from(students).where(inArray(students.id, chunk)),
-  );
-  const studentById = new Map<string, StudentRow>();
+
+  const studentRows: StudentLookupRow[] = includeCaptainPhone
+    ? await queryInChunks(Array.from(studentIdSet), (chunk) =>
+        db
+          .select({
+            id: students.id,
+            name: students.name,
+            initials: students.initials,
+            branch: students.branch,
+            year: students.year,
+            roll: students.roll,
+            phone: students.phone,
+          })
+          .from(students)
+          .where(inArray(students.id, chunk)),
+      )
+    : await queryInChunks(Array.from(studentIdSet), (chunk) =>
+        db
+          .select({
+            id: students.id,
+            name: students.name,
+            initials: students.initials,
+            branch: students.branch,
+            year: students.year,
+            roll: students.roll,
+          })
+          .from(students)
+          .where(inArray(students.id, chunk)),
+      );
+
+  const studentById = new Map<string, StudentLookupRow>();
   for (const s of studentRows) studentById.set(s.id, s);
 
-  // 3. Index viewer's latest join request status and pending count per team
+  // 3. Index viewer's latest join request status and pending count per team.
   const viewerLatestStatusByTeam = new Map<string, string>();
-  const pendingCountByTeam = new Map<string, number>();
-  for (const r of requestRows) {
-    if (r.status === "pending") {
-      pendingCountByTeam.set(r.teamId, (pendingCountByTeam.get(r.teamId) ?? 0) + 1);
-    }
-    if (r.studentId === viewer.id && !viewerLatestStatusByTeam.has(r.teamId)) {
+  for (const r of viewerRequestRows) {
+    if (!viewerLatestStatusByTeam.has(r.teamId)) {
       viewerLatestStatusByTeam.set(r.teamId, r.status);
     }
   }
 
-  const includeCaptainPhone = opts?.includeCaptainPhone === true;
+  const pendingCountByTeam = new Map<string, number>();
+  for (const r of pendingCountRows) {
+    pendingCountByTeam.set(r.teamId, Number(r.cnt));
+  }
 
   return teamList.map((team) => {
     const format = formatByCode.get(team.formatCode);
@@ -263,35 +337,69 @@ export async function enrichTeam(
   return enriched;
 }
 
-/** Single-query JOIN roster for a team with phone privacy enforcement. */
+/** Single-query JOIN roster for a team with projected columns and phone privacy enforcement. */
 export async function getEnrichedRoster(
   db: AppDb,
   team: TeamRow,
   canSeePhone: boolean,
 ): Promise<RosterRow[]> {
+  if (canSeePhone) {
+    const rows = await db
+      .select({
+        isCaptain: teamMembers.isCaptain,
+        id: students.id,
+        initials: students.initials,
+        name: students.name,
+        branch: students.branch,
+        year: students.year,
+        roll: students.roll,
+        phone: students.phone,
+      })
+      .from(teamMembers)
+      .innerJoin(students, eq(students.id, teamMembers.userId))
+      .where(eq(teamMembers.teamId, team.id))
+      .orderBy(asc(teamMembers.createdAt));
+
+    return rows.map((r) => ({
+      _id: r.id,
+      initials: r.initials,
+      name: r.name,
+      isCaptain: r.isCaptain === 1 || team.captainId === r.id,
+      branch: r.branch,
+      year: r.year,
+      roll: r.roll,
+      phone: r.phone,
+    }));
+  }
+
   const rows = await db
     .select({
       isCaptain: teamMembers.isCaptain,
-      student: students,
+      id: students.id,
+      initials: students.initials,
+      name: students.name,
+      branch: students.branch,
+      year: students.year,
+      roll: students.roll,
     })
     .from(teamMembers)
     .innerJoin(students, eq(students.id, teamMembers.userId))
     .where(eq(teamMembers.teamId, team.id))
     .orderBy(asc(teamMembers.createdAt));
 
-  return rows.map(({ isCaptain, student }) => ({
-    _id: student.id,
-    initials: student.initials,
-    name: student.name,
-    isCaptain: isCaptain === 1 || team.captainId === student.id,
-    branch: student.branch,
-    year: student.year,
-    roll: student.roll,
-    phone: canSeePhone ? student.phone : null,
+  return rows.map((r) => ({
+    _id: r.id,
+    initials: r.initials,
+    name: r.name,
+    isCaptain: r.isCaptain === 1 || team.captainId === r.id,
+    branch: r.branch,
+    year: r.year,
+    roll: r.roll,
+    phone: null,
   }));
 }
 
-/** Single-query LEFT JOIN join-requests list for a team. */
+/** Single-query LEFT JOIN join-requests list for a team (captain/admin only). */
 export async function getJoinRequestsForTeam(
   db: AppDb,
   teamId: string,
@@ -301,7 +409,13 @@ export async function getJoinRequestsForTeam(
     .select({
       id: joinRequests.id,
       status: joinRequests.status,
-      student: students,
+      studentId: students.id,
+      studentName: students.name,
+      studentInitials: students.initials,
+      studentBranch: students.branch,
+      studentYear: students.year,
+      studentRoll: students.roll,
+      studentPhone: students.phone,
     })
     .from(joinRequests)
     .leftJoin(students, eq(students.id, joinRequests.studentId))
@@ -312,7 +426,16 @@ export async function getJoinRequestsForTeam(
     _id: r.id,
     ...(opts?.includeTeamId ? { teamId } : {}),
     status: r.status,
-    student: r.student ? publicSummary(r.student) : null,
-    phone: r.student?.phone ?? null,
+    student: r.studentId
+      ? publicSummary({
+          id: r.studentId,
+          name: r.studentName!,
+          initials: r.studentInitials!,
+          branch: r.studentBranch!,
+          year: r.studentYear!,
+          roll: r.studentRoll!,
+        })
+      : null,
+    phone: r.studentPhone ?? null,
   }));
 }

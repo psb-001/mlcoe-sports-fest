@@ -15,18 +15,28 @@
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { readEnvLocal } from "./student-data.mjs";
 
-const BASE_URL = process.env.E2E_BASE_URL || "http://localhost:8787";
+const BASE_URL = (process.env.E2E_BASE_URL || "http://localhost:8787").replace(/\/+$/, "");
+const NO_CLEANUP = process.argv.includes("--no-cleanup");
+const STUDENT_TEMP_PASSWORD =
+  readEnvLocal("SPORTS_STUDENT_TEMP_PASSWORD") ||
+  readEnvLocal("STUDENT_TEMP_PASSWORD") ||
+  "Mlcoe@2026!";
+const ADMIN_USERNAME = readEnvLocal("ADMIN_USERNAME") || "fest.admin";
+const ADMIN_PASSWORD = readEnvLocal("ADMIN_PASSWORD") || "Admin@Mlcoe2026!";
+const SEED_TOKEN = readEnvLocal("SEED_TOKEN") || "local-test-token";
 
 const ACCOUNTS = {
   student1: {
     prn: "2024BTCS001",
     name: "Aarav Kulkarni",
     branch: "CSE",
-    tempPwd: "Mlcoe@2026!",
+    tempPwd: STUDENT_TEMP_PASSWORD,
     newPwd: "CseCaptain#2026!",
+    origPhone: "+91 98201 11001",
     phone: "+91 9822110011",
     teamName: "CSE Invincibles",
     teamNote: "Bring studs!",
@@ -35,21 +45,23 @@ const ACCOUNTS = {
     prn: "2024BTCS002",
     name: "Diya Deshmukh",
     branch: "CSE",
-    tempPwd: "Mlcoe@2026!",
+    tempPwd: STUDENT_TEMP_PASSWORD,
     newPwd: "CsePlayer#2026!",
+    origPhone: "+91 98201 11002",
     phone: "+91 9822110022",
   },
   student3: {
     prn: "2024BTAI001",
     name: "Ananya Shinde",
     branch: "AIML",
-    tempPwd: "Mlcoe@2026!",
+    tempPwd: STUDENT_TEMP_PASSWORD,
     newPwd: "AimlStar#2026!",
+    origPhone: "+91 98201 22001",
     teamName: "AIML Strikers",
   },
   admin: {
-    username: "fest.admin",
-    password: "Admin@Mlcoe2026!",
+    username: ADMIN_USERNAME,
+    password: ADMIN_PASSWORD,
   },
 };
 
@@ -63,17 +75,23 @@ async function loadPlaywright() {
     const req = createRequire(import.meta.url);
     const candidates = [];
     if (process.env.NODE_PATH) {
-      for (const dir of process.env.NODE_PATH.split(":")) {
+      for (const dir of process.env.NODE_PATH.split(delimiter)) {
         if (dir) candidates.push(join(dir, "playwright"));
       }
     }
-    const npxRoot = join(homedir(), ".npm", "_npx");
-    try {
-      for (const hash of readdirSync(npxRoot)) {
-        candidates.push(join(npxRoot, hash, "node_modules", "playwright"));
+    const npxRoots = [join(homedir(), ".npm", "_npx")];
+    if (process.platform === "win32") {
+      const localAppData = process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
+      npxRoots.push(join(localAppData, "npm-cache", "_npx"));
+    }
+    for (const npxRoot of npxRoots) {
+      try {
+        for (const hash of readdirSync(npxRoot)) {
+          candidates.push(join(npxRoot, hash, "node_modules", "playwright"));
+        }
+      } catch {
+        /* ignore missing _npx */
       }
-    } catch {
-      /* ignore missing _npx */
     }
     for (const candidate of candidates) {
       try {
@@ -86,6 +104,183 @@ async function loadPlaywright() {
       "Unable to locate Playwright JS package. Install `playwright` or run via npx.",
     );
   }
+}
+
+/* ============================ Idempotent E2E Cleanup ============================ */
+
+function extractTeamId(teamUrl) {
+  if (!teamUrl) return null;
+  const m = String(teamUrl).match(/\/app\/team\/([A-Za-z0-9_-]+)/);
+  return m ? m[1] : null;
+}
+
+class CleanupSession {
+  constructor() {
+    this.cookies = new Map();
+    this.origin = new URL(BASE_URL).origin;
+  }
+
+  ingest(res) {
+    const setCookies =
+      typeof res.headers.getSetCookie === "function"
+        ? res.headers.getSetCookie()
+        : res.headers.get("set-cookie")
+          ? [res.headers.get("set-cookie")]
+          : [];
+    for (const raw of setCookies) {
+      if (!raw) continue;
+      const [first, ...attrs] = raw.split(";").map((p) => p.trim());
+      const eq = first.indexOf("=");
+      if (eq <= 0) continue;
+      const name = first.slice(0, eq).trim();
+      const val = first.slice(eq + 1).trim();
+      const expired = attrs.some((a) => {
+        const low = a.toLowerCase();
+        return low === "max-age=0" || low.startsWith("max-age=-");
+      });
+      if (expired || !val) this.cookies.delete(name);
+      else this.cookies.set(name, val);
+    }
+  }
+
+  async req(method, path, { body, headers: extra } = {}) {
+    const headers = new Headers(extra);
+    headers.set("Origin", this.origin);
+    if (body !== undefined && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    if (this.cookies.size > 0) {
+      headers.set(
+        "Cookie",
+        Array.from(this.cookies.entries())
+          .map(([k, v]) => `${k}=${v}`)
+          .join("; "),
+      );
+    }
+    const res = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    this.ingest(res);
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+    return { status: res.status, ok: res.ok, json, text };
+  }
+
+  async signInWithAny(username, passwords) {
+    for (const password of passwords) {
+      if (!password) continue;
+      const res = await this.req("POST", "/api/auth/sign-in/username", {
+        body: { username, password },
+      });
+      if (res.ok) return true;
+    }
+    return false;
+  }
+}
+
+async function cleanupE2E({ cseTeamUrl, aimlTeamUrl }) {
+  if (NO_CLEANUP) {
+    console.log("[CLEANUP] Skipped (--no-cleanup passed).");
+    return;
+  }
+
+  console.log("\n=== E2E Cleanup (deleting test teams & resetting 3 demo student logins) ===");
+  let deletedTeams = 0;
+
+  const teamCleanups = [
+    {
+      account: ACCOUNTS.student1,
+      knownTeamId: extractTeamId(cseTeamUrl),
+      teamName: ACCOUNTS.student1.teamName,
+    },
+    {
+      account: ACCOUNTS.student3,
+      knownTeamId: extractTeamId(aimlTeamUrl),
+      teamName: ACCOUNTS.student3.teamName,
+    },
+  ];
+
+  // 1. Delete created test teams (captain-only) and restore modified demo phones
+  for (const { account, knownTeamId, teamName } of teamCleanups) {
+    try {
+      const sess = new CleanupSession();
+      const signedIn = await sess.signInWithAny(account.prn, [account.newPwd, account.tempPwd]);
+      if (!signedIn) continue;
+
+      const idsToDelete = new Set();
+      if (knownTeamId) idsToDelete.add(knownTeamId);
+
+      const mine = await sess.req("GET", "/api/teams/mine");
+      if (mine.ok && Array.isArray(mine.json)) {
+        for (const t of mine.json) {
+          if ((t.myRole === "captain" || t.myRelation === "captain") && t.name === teamName && t._id) {
+            idsToDelete.add(t._id);
+          }
+        }
+      }
+
+      for (const teamId of idsToDelete) {
+        const del = await sess.req("DELETE", `/api/teams/${teamId}`);
+        if (del.ok) deletedTeams++;
+      }
+
+      if (account.origPhone !== undefined) {
+        await sess.req("PATCH", "/api/me/profile", { body: { phone: account.origPhone } });
+      }
+    } catch (err) {
+      console.warn(
+        `[CLEANUP WARN] Failed team/profile cleanup for ${account.prn}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  // Restore student2 demo phone
+  try {
+    const sess2 = new CleanupSession();
+    const signedIn = await sess2.signInWithAny(ACCOUNTS.student2.prn, [
+      ACCOUNTS.student2.newPwd,
+      ACCOUNTS.student2.tempPwd,
+    ]);
+    if (signedIn && ACCOUNTS.student2.origPhone !== undefined) {
+      await sess2.req("PATCH", "/api/me/profile", { body: { phone: ACCOUNTS.student2.origPhone } });
+    }
+  } catch (err) {
+    console.warn(
+      `[CLEANUP WARN] Failed phone restore for ${ACCOUNTS.student2.prn}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  // 2. Reset the 3 rotated demo student accounts back to temp password + mustChangePassword=1
+  const adminSess = new CleanupSession();
+  let resetCount = 0;
+  for (const prn of [ACCOUNTS.student1.prn, ACCOUNTS.student2.prn, ACCOUNTS.student3.prn]) {
+    try {
+      const res = await adminSess.req("POST", "/api/admin/reset-login", {
+        body: { prn, tempPassword: STUDENT_TEMP_PASSWORD, force: true },
+        headers: { "x-seed-token": SEED_TOKEN },
+      });
+      if (res.ok && res.json?.reset) {
+        resetCount++;
+      } else {
+        console.warn(`[CLEANUP WARN] reset-login for ${prn}: HTTP ${res.status} ${res.text}`);
+      }
+    } catch (err) {
+      console.warn(
+        `[CLEANUP WARN] reset-login error for ${prn}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  console.log(
+    `[CLEANUP] Done. Deleted ${deletedTeams} E2E team(s) and reset ${resetCount}/3 demo student account(s).`,
+  );
 }
 
 /* ============================ Reporting & Error Tracking ============================ */
@@ -248,6 +443,9 @@ async function main() {
 
   let cseTeamUrl = null;
   let aimlTeamUrl = null;
+
+  // Pre-run reset so E2E starts clean even if a prior run was interrupted mid-flight.
+  await cleanupE2E({ cseTeamUrl: null, aimlTeamUrl: null });
 
   try {
     /* ======================================================================
@@ -991,6 +1189,7 @@ async function main() {
     });
   } finally {
     await browser.close();
+    await cleanupE2E({ cseTeamUrl, aimlTeamUrl });
   }
 
   /* ============================ Final Summary ============================ */

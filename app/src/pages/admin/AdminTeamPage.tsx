@@ -1,4 +1,10 @@
-import type { CSSProperties } from "react";
+import {
+  Component,
+  useState,
+  type CSSProperties,
+  type ErrorInfo,
+  type ReactNode,
+} from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useConvexAuth, useQuery } from "convex/react";
@@ -17,6 +23,57 @@ import {
 import "../../styles/app.css";
 import "../Dashboard.css";
 import "../Admin.css";
+
+class TeamFixturesErrorBoundary extends Component<
+  { resetKey: string; children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Admin team fixtures card error:", error, info.componentStack);
+  }
+
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      // oxlint-disable-next-line react/no-did-update-set-state -- Standard ErrorBoundary reset on team change
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <section
+          className="card admin-team-side-card"
+          aria-labelledby="admin-team-fixtures-title"
+        >
+          <h2 id="admin-team-fixtures-title">Fixtures</h2>
+          <p className="note" role="alert" style={{ margin: 0, color: "var(--danger)" }}>
+            Live fixtures are temporarily unavailable.
+          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+            <button
+              type="button"
+              className="btn-o"
+              onClick={() => this.setState({ hasError: false })}
+            >
+              Retry
+            </button>
+            <Link className="btn-o" to="/admin#admin-fixtures">
+              Manage fixtures &rarr;
+            </Link>
+          </div>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function TeamFixturesCardConnected({ teamId }: { teamId: string }) {
   const { isLoading, isAuthenticated } = useConvexAuth();
@@ -91,6 +148,7 @@ function TeamFixturesCardConnected({ teamId }: { teamId: string }) {
 export function AdminTeamPage() {
   const { id } = useParams();
   const signOut = useSignOut();
+  const [signingOut, setSigningOut] = useState(false);
   const convexConfigured = useConvexConfigured();
   const validId = id && TEAM_ID_RE.test(id) ? id : null;
   const { data, isPending, isError, error, refetch } = useAdminTeamDetailQuery(
@@ -170,9 +228,14 @@ export function AdminTeamPage() {
         <button
           type="button"
           className="btn-o admin-team-logout"
-          onClick={() => void signOut("/login?role=admin")}
+          disabled={signingOut}
+          onClick={() => {
+            if (signingOut) return;
+            setSigningOut(true);
+            void signOut("/login?role=admin").finally(() => setSigningOut(false));
+          }}
         >
-          Log out
+          {signingOut ? "Logging out…" : "Log out"}
         </button>
       </header>
 
@@ -319,7 +382,9 @@ export function AdminTeamPage() {
             </section>
 
             {convexConfigured ? (
-              <TeamFixturesCardConnected teamId={validId} />
+              <TeamFixturesErrorBoundary resetKey={validId}>
+                <TeamFixturesCardConnected teamId={validId} />
+              </TeamFixturesErrorBoundary>
             ) : (
               <section
                 className="card admin-team-side-card"

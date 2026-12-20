@@ -1,9 +1,16 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { type SQL, and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { joinRequests, teamMembers, teams } from "../db";
-import { fail, isUniqueViolation, newId } from "../lib";
-import { type AppEnv, requireAdmin, requireAuth, validateJson } from "../middleware/auth";
+import { joinRequests, sportFormats, teamMembers, teams } from "../db";
+import { fail, isForeignKeyViolation, isUniqueViolation, newId } from "../lib";
+import {
+  type AppEnv,
+  rateLimitByUser,
+  requireAdmin,
+  requireAuth,
+  validateJson,
+  validateQuery,
+} from "../middleware/auth";
 import {
   enrichTeam,
   enrichTeamsBatch,
@@ -23,8 +30,12 @@ const createTeamSchema = z.object({
     .trim()
     .min(2, "Team name must be 2–60 characters")
     .max(60, "Team name must be 2–60 characters"),
-  formatCode: z.string({ error: "Unknown sport format" }).trim().min(1, "Unknown sport format"),
-  note: z.string().optional(),
+  formatCode: z
+    .string({ error: "Unknown sport format" })
+    .trim()
+    .min(1, "Unknown sport format")
+    .max(64, "Unknown sport format"),
+  note: z.string().trim().max(500, "Note must be at most 500 characters").optional(),
 });
 
 const decideRequestSchema = z.object({
@@ -33,82 +44,140 @@ const decideRequestSchema = z.object({
   }),
 });
 
+const teamFeedQuerySchema = z.object({
+  sport: z.string().trim().max(64, "Invalid sport filter").optional(),
+  status: z.enum(["all", "forming", "full", "closed"]).optional(),
+  search: z.string().trim().max(80, "Search query is too long").optional(),
+});
+
+const adminTeamsQuerySchema = z.object({
+  sport: z.string().trim().max(64, "Invalid sport filter").optional(),
+  status: z.enum(["all", "forming", "full", "closed"]).optional(),
+  search: z.string().trim().max(80, "Search query is too long").optional(),
+});
+
 teamsRoutes.post(
   "/teams",
   requireAuth({ passwordChanged: true }),
+  rateLimitByUser("WRITE_LIMITER"),
   validateJson(createTeamSchema),
   async (c) => {
     const db = c.get("db");
     const viewer = c.get("student");
-    if (viewer.role === "admin") {
-      fail(400, "Admins manage the fest from the admin portal");
+    if (viewer.role !== "student") {
+      fail(
+        400,
+        viewer.role === "admin"
+          ? "Admins manage the fest from the admin portal"
+          : "Only students can create teams",
+      );
     }
 
     const body = c.req.valid("json");
     const format = await getFormat(db, body.formatCode);
     if (!format) fail(400, "Unknown sport format");
 
-    const note = body.note?.trim() ? body.note.trim().slice(0, 500) : null;
+    if (format.squadSize === 1) {
+      const existingSolo = await db
+        .select({ id: teams.id })
+        .from(teams)
+        .where(and(eq(teams.captainId, viewer.id), eq(teams.formatCode, format.code)))
+        .limit(1)
+        .then((rows) => rows[0] ?? null);
+      if (existingSolo) {
+        fail(409, "You already registered for this individual event.");
+      }
+    }
+
+    const note = body.note ? body.note.slice(0, 500) : null;
     const teamId = newId();
     const now = Date.now();
 
-    await db.batch([
-      db.insert(teams).values({
-        id: teamId,
-        name: body.name,
-        formatCode: format.code,
-        sport: format.sport,
-        branch: viewer.branch,
-        captainId: viewer.id,
-        status: format.squadSize === 1 ? "full" : "forming",
-        note,
-        createdAt: now,
-        updatedAt: now,
-      }),
-      db.insert(teamMembers).values({
-        teamId,
-        userId: viewer.id,
-        isCaptain: 1,
-        createdAt: now,
-      }),
-    ]);
+    try {
+      await db.batch([
+        db.insert(teams).values({
+          id: teamId,
+          name: body.name,
+          formatCode: format.code,
+          sport: format.sport,
+          branch: viewer.branch,
+          captainId: viewer.id,
+          status: format.squadSize === 1 ? "full" : "forming",
+          note,
+          createdAt: now,
+          updatedAt: now,
+        }),
+        db.insert(teamMembers).values({
+          teamId,
+          userId: viewer.id,
+          isCaptain: 1,
+          createdAt: now,
+        }),
+      ]);
+    } catch (e) {
+      if (isUniqueViolation(e)) {
+        fail(409, "You already created a team with this name in this event.");
+      }
+      throw e;
+    }
 
     return c.json({ teamId });
   },
 );
 
-teamsRoutes.get("/teams/feed", requireAuth({ passwordChanged: true }), async (c) => {
-  const db = c.get("db");
-  const viewer = c.get("student");
-  const sport = c.req.query("sport") || undefined;
-  const search = (c.req.query("search") ?? "").trim().toLowerCase();
+teamsRoutes.get(
+  "/teams/feed",
+  requireAuth({ passwordChanged: true }),
+  validateQuery(teamFeedQuerySchema),
+  async (c) => {
+    const db = c.get("db");
+    const viewer = c.get("student");
+    const query = c.req.valid("query");
+    const sport = query.sport || undefined;
+    const status = query.status && query.status !== "all" ? query.status : undefined;
+    const search = (query.search ?? "").toLowerCase();
 
-  const teamRows =
-    viewer.role === "admin"
-      ? await db.select().from(teams).orderBy(asc(teams.createdAt))
-      : await db
-          .select()
-          .from(teams)
-          .where(eq(teams.branch, viewer.branch))
-          .orderBy(asc(teams.createdAt));
+    const conditions: SQL[] = [];
+    if (viewer.role !== "admin") {
+      conditions.push(eq(teams.branch, viewer.branch));
+    }
+    if (sport) {
+      conditions.push(eq(teams.sport, sport));
+    }
+    if (status) {
+      conditions.push(eq(teams.status, status));
+    }
 
-  const totalBranchTeams = teamRows.length;
-  let enriched = await enrichTeamsBatch(db, teamRows, viewer);
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const hasSubFilter = Boolean(sport || status);
 
-  if (sport) {
-    enriched = enriched.filter((t) => t.sport === sport);
-  }
-  if (search) {
-    enriched = enriched.filter(
-      (t) =>
-        t.name.toLowerCase().includes(search) ||
-        (t.captain?.name.toLowerCase().includes(search) ?? false),
-    );
-  }
-  enriched.sort((a, b) => Number(a.isFull) - Number(b.isFull));
+    const [teamRows, totalBranchCount] = await Promise.all([
+      whereClause
+        ? db.select().from(teams).where(whereClause).orderBy(asc(teams.createdAt))
+        : db.select().from(teams).orderBy(asc(teams.createdAt)),
+      hasSubFilter
+        ? (viewer.role === "admin"
+            ? db.select({ n: count() }).from(teams)
+            : db.select({ n: count() }).from(teams).where(eq(teams.branch, viewer.branch))
+          ).then((rows) => Number(rows[0]?.n ?? 0))
+        : Promise.resolve<number | null>(null),
+    ]);
 
-  return c.json({ teams: enriched, totalBranchTeams });
-});
+    const totalBranchTeams = totalBranchCount ?? teamRows.length;
+    let enriched = await enrichTeamsBatch(db, teamRows, viewer);
+
+    if (search) {
+      enriched = enriched.filter(
+        (t) =>
+          t.name.toLowerCase().includes(search) ||
+          (t.captain?.name.toLowerCase().includes(search) ?? false),
+      );
+    }
+    enriched.sort((a, b) => Number(a.isFull) - Number(b.isFull));
+
+    return c.json({ teams: enriched, totalBranchTeams });
+  },
+);
 
 teamsRoutes.get("/teams/mine", requireAuth({ passwordChanged: true }), async (c) => {
   const db = c.get("db");
@@ -138,40 +207,55 @@ teamsRoutes.get("/teams/mine", requireAuth({ passwordChanged: true }), async (c)
   return c.json(out);
 });
 
-teamsRoutes.get("/teams/admin", requireAuth({ passwordChanged: true }), requireAdmin, async (c) => {
-  const db = c.get("db");
-  const viewer = c.get("student");
-  const sport = c.req.query("sport") || undefined;
-  const status = c.req.query("status") || "all";
-  const search = (c.req.query("search") ?? "").trim().toLowerCase();
+teamsRoutes.get(
+  "/teams/admin",
+  requireAuth({ passwordChanged: true }),
+  requireAdmin,
+  validateQuery(adminTeamsQuerySchema),
+  async (c) => {
+    const db = c.get("db");
+    const viewer = c.get("student");
+    const query = c.req.valid("query");
+    const sport = query.sport || undefined;
+    const status = query.status && query.status !== "all" ? query.status : undefined;
+    const search = (query.search ?? "").toLowerCase();
 
-  const teamRows = await db.select().from(teams).orderBy(asc(teams.createdAt));
-  let enriched = await enrichTeamsBatch(db, teamRows, viewer, { includeCaptainPhone: true });
+    const conditions: SQL[] = [];
+    if (sport) conditions.push(eq(teams.sport, sport));
+    if (status) conditions.push(eq(teams.status, status));
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-  if (sport) {
-    enriched = enriched.filter((t) => t.sport === sport);
-  }
-  const totalTeams = enriched.length;
-  if (status === "full") {
-    enriched = enriched.filter((t) => t.isFull);
-  } else if (status === "forming") {
-    enriched = enriched.filter((t) => !t.isFull);
-  }
-  if (search) {
-    enriched = enriched.filter((t) =>
-      `${t.name} ${t.captain?.name ?? ""} ${t.branch}`.toLowerCase().includes(search),
-    );
-  }
-  enriched.sort((a, b) => {
-    const fa = a.squadSize > 0 ? a.memberCount / a.squadSize : 0;
-    const fb = b.squadSize > 0 ? b.memberCount / b.squadSize : 0;
-    if (fb !== fa) return fb - fa;
-    if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
-    return a.name.localeCompare(b.name);
-  });
+    const [teamRows, totalSportCount] = await Promise.all([
+      whereClause
+        ? db.select().from(teams).where(whereClause).orderBy(asc(teams.createdAt))
+        : db.select().from(teams).orderBy(asc(teams.createdAt)),
+      status
+        ? (sport
+            ? db.select({ n: count() }).from(teams).where(eq(teams.sport, sport))
+            : db.select({ n: count() }).from(teams)
+          ).then((rows) => Number(rows[0]?.n ?? 0))
+        : Promise.resolve<number | null>(null),
+    ]);
 
-  return c.json({ teams: enriched, totalTeams });
-});
+    const totalTeams = totalSportCount ?? teamRows.length;
+    let enriched = await enrichTeamsBatch(db, teamRows, viewer, { includeCaptainPhone: true });
+
+    if (search) {
+      enriched = enriched.filter((t) =>
+        `${t.name} ${t.captain?.name ?? ""} ${t.branch}`.toLowerCase().includes(search),
+      );
+    }
+    enriched.sort((a, b) => {
+      const fa = a.squadSize > 0 ? a.memberCount / a.squadSize : 0;
+      const fb = b.squadSize > 0 ? b.memberCount / b.squadSize : 0;
+      if (fb !== fa) return fb - fa;
+      if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
+      return a.name.localeCompare(b.name);
+    });
+
+    return c.json({ teams: enriched, totalTeams });
+  },
+);
 
 teamsRoutes.get(
   "/teams/:teamId/admin-team",
@@ -206,12 +290,18 @@ teamsRoutes.get(
 teamsRoutes.post(
   "/teams/:teamId/join-requests",
   requireAuth({ passwordChanged: true }),
+  rateLimitByUser("WRITE_LIMITER"),
   async (c) => {
     const db = c.get("db");
     const viewer = c.get("student");
     const teamId = c.req.param("teamId");
 
-    if (viewer.role === "admin") fail(400, "Admins don't join teams");
+    if (viewer.role !== "student") {
+      fail(
+        400,
+        viewer.role === "admin" ? "Admins don't join teams" : "Only students can join teams",
+      );
+    }
     const team = await getTeamById(db, teamId);
     if (!team) fail(404, "Team not found");
     if (team.branch !== viewer.branch) fail(400, "You can only join teams from your branch");
@@ -242,8 +332,9 @@ teamsRoutes.post(
         updatedAt: now,
       });
     } catch (e) {
+      if (isForeignKeyViolation(e)) fail(404, "Team not found");
       // Migration 0002 partial unique index prevents concurrent duplicate pending requests.
-      if (isUniqueViolation(e)) fail(400, "Request already sent");
+      if (isUniqueViolation(e)) fail(409, "You already have a pending request for this team");
       throw e;
     }
 
@@ -273,6 +364,7 @@ teamsRoutes.get(
 teamsRoutes.post(
   "/teams/:teamId/members/:userId/kick",
   requireAuth({ passwordChanged: true }),
+  rateLimitByUser("WRITE_LIMITER"),
   async (c) => {
     const db = c.get("db");
     const viewer = c.get("student");
@@ -307,7 +399,13 @@ teamsRoutes.post(
       db
         .update(teams)
         .set({ status: "forming", updatedAt: now })
-        .where(and(eq(teams.id, teamId), eq(teams.status, "full"))),
+        .where(
+          and(
+            eq(teams.id, teamId),
+            eq(teams.status, "full"),
+            sql`(SELECT COUNT(*) FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${teams.id}) < (SELECT ${sportFormats.squadSize} FROM ${sportFormats} WHERE ${sportFormats.code} = ${teams.formatCode})`,
+          ),
+        ),
     ]);
 
     return c.json({ ok: true });
@@ -332,31 +430,36 @@ teamsRoutes.get("/teams/:teamId", requireAuth({ passwordChanged: true }), async 
   return c.json({ team: enriched, roster });
 });
 
-teamsRoutes.delete("/teams/:teamId", requireAuth({ passwordChanged: true }), async (c) => {
-  const db = c.get("db");
-  const viewer = c.get("student");
-  const teamId = c.req.param("teamId");
+teamsRoutes.delete(
+  "/teams/:teamId",
+  requireAuth({ passwordChanged: true }),
+  rateLimitByUser("WRITE_LIMITER"),
+  async (c) => {
+    const db = c.get("db");
+    const viewer = c.get("student");
+    const teamId = c.req.param("teamId");
 
-  const team = await getTeamById(db, teamId);
-  if (!team) fail(404, "Team not found");
-  if (team.captainId !== viewer.id) fail(403, "Only the team captain can delete this team");
+    const team = await getTeamById(db, teamId);
+    if (!team) fail(404, "Team not found");
+    if (team.captainId !== viewer.id) fail(403, "Only the team captain can delete this team");
 
-  await db.batch([
-    db.delete(joinRequests).where(eq(joinRequests.teamId, teamId)),
-    db.delete(teamMembers).where(eq(teamMembers.teamId, teamId)),
-    db.delete(teams).where(eq(teams.id, teamId)),
-  ]);
+    await db.batch([
+      db.delete(joinRequests).where(eq(joinRequests.teamId, teamId)),
+      db.delete(teamMembers).where(eq(teamMembers.teamId, teamId)),
+      db.delete(teams).where(eq(teams.id, teamId)),
+    ]);
 
-  return c.json({ ok: true });
-});
+    return c.json({ ok: true });
+  },
+);
 
 teamsRoutes.post(
   "/join-requests/:requestId/decide",
   requireAuth({ passwordChanged: true }),
+  rateLimitByUser("WRITE_LIMITER"),
   validateJson(decideRequestSchema),
   async (c) => {
     const db = c.get("db");
-    const d1 = c.env.DB;
     const viewer = c.get("student");
     const requestId = c.req.param("requestId");
     const { decision } = c.req.valid("json");
@@ -372,75 +475,77 @@ teamsRoutes.post(
     const team = await getTeamById(db, reqRow.teamId);
     if (!team) fail(404, "Team not found");
     if (team.captainId !== viewer.id) fail(403, "Only the team captain can decide requests");
-    if (reqRow.status !== "pending") fail(400, "This request has already been decided");
+    if (reqRow.status !== "pending") fail(409, "This request has already been decided");
 
     const now = Date.now();
     if (decision === "declined") {
-      const res = await d1
-        .prepare(
-          `UPDATE join_requests SET status = 'declined', updated_at = ? WHERE id = ? AND status = 'pending'`,
-        )
-        .bind(now, requestId)
-        .run();
-      if (res.meta.changes !== 1) fail(409, "This request has already been decided");
+      const updated = await db
+        .update(joinRequests)
+        .set({ status: "declined", updatedAt: now })
+        .where(and(eq(joinRequests.id, requestId), eq(joinRequests.status, "pending")))
+        .returning({ id: joinRequests.id });
+      if (updated.length !== 1) fail(409, "This request has already been decided");
       return c.json({ ok: true });
     }
 
-    // Approved: fast-path friendly checks + race-safe conditional D1 writes.
-    if (await teamIsFull(db, team)) fail(400, "Squad is already full");
     if (await isTeamMember(db, team.id, reqRow.studentId)) {
-      fail(400, "Student is already on the team");
+      fail(409, "Student is already on the team");
     }
 
-    const decided = await d1
-      .prepare(
-        `UPDATE join_requests SET status = 'approved', updated_at = ? WHERE id = ? AND status = 'pending'`,
-      )
-      .bind(now, requestId)
-      .run();
-    if (decided.meta.changes !== 1) fail(409, "This request has already been decided");
-
-    // Conditional insert inside D1 batch guarantees squad_size is never exceeded under concurrency.
-    const results = await d1.batch([
-      d1
-        .prepare(
-          `INSERT INTO team_members (team_id, user_id, is_captain, created_at)
-           SELECT ?, ?, 0, ?
-           WHERE NOT EXISTS (SELECT 1 FROM team_members WHERE team_id = ? AND user_id = ?)
-             AND (SELECT COUNT(*) FROM team_members WHERE team_id = ?) <
-                 (SELECT squad_size FROM sport_formats WHERE code = (SELECT format_code FROM teams WHERE id = ?))
-             AND (SELECT status FROM teams WHERE id = ?) <> 'closed'`,
+    // Approved: ONE single atomic Drizzle D1 batch — zero split transactions, zero compensating rollbacks.
+    // 1) Conditionally insert team member only when request is pending, team is forming, and capacity allows.
+    // 2) Flip join_requests.status to 'approved' ONLY IF the member is now on the team (returning id).
+    // 3) Flip teams.status to 'full' when member count reaches squad_size.
+    const [, approvedRows] = await db.batch([
+      db.insert(teamMembers).select((qb) =>
+        qb
+          .select({
+            teamId: joinRequests.teamId,
+            userId: joinRequests.studentId,
+            isCaptain: sql<number>`0`.as("is_captain"),
+            createdAt: sql<number>`${now}`.as("created_at"),
+          })
+          .from(joinRequests)
+          .innerJoin(teams, eq(teams.id, joinRequests.teamId))
+          .innerJoin(sportFormats, eq(sportFormats.code, teams.formatCode))
+          .where(
+            and(
+              eq(joinRequests.id, requestId),
+              eq(joinRequests.status, "pending"),
+              eq(teams.id, team.id),
+              eq(teams.status, "forming"),
+              sql`NOT EXISTS (SELECT 1 FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${team.id} AND ${teamMembers.userId} = ${reqRow.studentId})`,
+              sql`(SELECT COUNT(*) FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${team.id}) < ${sportFormats.squadSize}`,
+            ),
+          ),
+      ),
+      db
+        .update(joinRequests)
+        .set({ status: "approved", updatedAt: now })
+        .where(
+          and(
+            eq(joinRequests.id, requestId),
+            eq(joinRequests.status, "pending"),
+            sql`EXISTS (SELECT 1 FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${team.id} AND ${teamMembers.userId} = ${reqRow.studentId})`,
+          ),
         )
-        .bind(
-          team.id,
-          reqRow.studentId,
-          now,
-          team.id,
-          reqRow.studentId,
-          team.id,
-          team.id,
-          team.id,
+        .returning({ id: joinRequests.id }),
+      db
+        .update(teams)
+        .set({ status: "full", updatedAt: now })
+        .where(
+          and(
+            eq(teams.id, team.id),
+            eq(teams.status, "forming"),
+            sql`(SELECT COUNT(*) FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${teams.id}) >= (SELECT ${sportFormats.squadSize} FROM ${sportFormats} WHERE ${sportFormats.code} = ${teams.formatCode})`,
+          ),
         ),
-      d1
-        .prepare(
-          `UPDATE teams SET status = 'full', updated_at = ?
-           WHERE id = ? AND status = 'forming'
-             AND (SELECT COUNT(*) FROM team_members WHERE team_id = teams.id) >=
-                 (SELECT squad_size FROM sport_formats WHERE code = teams.format_code)`,
-        )
-        .bind(now, team.id),
     ]);
 
-    if ((results[0]?.meta.changes ?? 0) !== 1) {
-      // Lost a capacity/membership race after flipping status: best-effort compensating rollback.
-      await d1
-        .prepare(
-          `UPDATE join_requests SET status = 'pending', updated_at = ? WHERE id = ? AND status = 'approved'`,
-        )
-        .bind(Date.now(), requestId)
-        .run()
-        .catch(() => undefined);
-      fail(400, "Squad is already full");
+    if (approvedRows.length !== 1) {
+      const currentTeam = await getTeamById(db, team.id);
+      if (!currentTeam) fail(404, "Team not found");
+      fail(409, "Squad is already full or this request was already decided");
     }
 
     return c.json({ ok: true });

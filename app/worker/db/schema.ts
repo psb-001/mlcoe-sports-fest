@@ -1,4 +1,5 @@
-import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { relations } from "drizzle-orm";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // ------------------------------------------------------------ Better Auth tables
 
@@ -29,7 +30,10 @@ export const session = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   },
-  (t) => [index("idx_session_user_id").on(t.userId)],
+  (t) => [
+    index("idx_session_user_id").on(t.userId),
+    index("idx_session_expires_at").on(t.expiresAt),
+  ],
 );
 
 export const account = sqliteTable(
@@ -51,7 +55,11 @@ export const account = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },
-  (t) => [index("idx_account_user_id").on(t.userId)],
+  (t) => [
+    index("idx_account_user_id").on(t.userId),
+    uniqueIndex("idx_account_provider_account").on(t.providerId, t.accountId),
+    index("idx_account_user_provider").on(t.userId, t.providerId),
+  ],
 );
 
 export const verification = sqliteTable(
@@ -64,7 +72,10 @@ export const verification = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },
-  (t) => [index("idx_verification_identifier").on(t.identifier)],
+  (t) => [
+    index("idx_verification_identifier").on(t.identifier),
+    index("idx_verification_expires_at").on(t.expiresAt),
+  ],
 );
 
 export const jwks = sqliteTable("jwks", {
@@ -180,12 +191,34 @@ export const joinRequests = sqliteTable(
   ],
 );
 
+export const userRelations = relations(user, ({ many }) => ({
+  sessions: many(session),
+  accounts: many(account),
+}));
+
+export const sessionRelations = relations(session, ({ one }) => ({
+  user: one(user, {
+    fields: [session.userId],
+    references: [user.id],
+  }),
+}));
+
+export const accountRelations = relations(account, ({ one }) => ({
+  user: one(user, {
+    fields: [account.userId],
+    references: [user.id],
+  }),
+}));
+
 export const authSchema = {
   user,
   session,
   account,
   verification,
   jwks,
+  userRelations,
+  sessionRelations,
+  accountRelations,
 };
 
 export const schema = {

@@ -26,7 +26,25 @@ const DEFAULT_WORD = "Volunteers";
 const DEFAULT_SUB = "the crew assembles…";
 
 let playing = false;
+let safetyResetTimer: number | undefined;
 let volunteersPrefetch: Promise<unknown> | null = null;
+
+const SAFETY_RESET_MS = 4500;
+
+function clearSafetyReset() {
+  if (safetyResetTimer !== undefined) {
+    window.clearTimeout(safetyResetTimer);
+    safetyResetTimer = undefined;
+  }
+}
+
+function armSafetyReset() {
+  clearSafetyReset();
+  safetyResetTimer = window.setTimeout(() => {
+    playing = false;
+    safetyResetTimer = undefined;
+  }, SAFETY_RESET_MS);
+}
 
 function prefetchVolunteers(): Promise<unknown> {
   if (!volunteersPrefetch) {
@@ -81,6 +99,7 @@ export function playVolunteerTransition(
   const prefetch = prefetchVolunteers();
   if (prefersReducedMotion()) return false;
   playing = true;
+  armSafetyReset();
   try {
     sessionStorage.setItem(
       VOLUNTEER_REVEAL_KEY,
@@ -176,187 +195,199 @@ export function VolunteerTransitionOverlay() {
         window.clearTimeout(holdTimer);
         holdTimer = undefined;
       }
+      clearSafetyReset();
       rootEl.classList.remove("is-playing");
       rootEl.style.visibility = "hidden";
       rootEl.style.pointerEvents = "none";
       activeTimeline = null;
+      playing = false;
       if (activeRun) {
         activeRun = false;
-        playing = false;
         lenisRef.current?.start();
         window.dispatchEvent(new CustomEvent("vt:end"));
       }
     };
 
     const play = ({ navigate, word: wordText, sub: subText, prefetch }: PlayDetail) => {
-      const panels = gsap.utils.toArray<HTMLElement>(".vt-panel", rootEl);
-      const word = rootEl.querySelector<HTMLElement>(".vt-word");
-      const sub = rootEl.querySelector<HTMLElement>(".vt-sub");
-      const stars = gsap.utils.toArray<HTMLElement>(".vt-star", rootEl);
-      if (!panels.length || !word || !sub) {
-        navigate();
-        playing = false;
-        return;
-      }
+      try {
+        const panels = gsap.utils.toArray<HTMLElement>(".vt-panel", rootEl);
+        const word = rootEl.querySelector<HTMLElement>(".vt-word");
+        const sub = rootEl.querySelector<HTMLElement>(".vt-sub");
+        const stars = gsap.utils.toArray<HTMLElement>(".vt-star", rootEl);
+        if (!panels.length || !word || !sub) {
+          clearSafetyReset();
+          playing = false;
+          navigate();
+          return;
+        }
 
-      setCopy({
-        word: wordText ?? DEFAULT_WORD,
-        sub: subText ?? DEFAULT_SUB,
-      });
+        setCopy({
+          word: wordText ?? DEFAULT_WORD,
+          sub: subText ?? DEFAULT_SUB,
+        });
 
-      const runId = ++currentRunId;
-      activeTimeline?.kill();
-      if (holdTimer !== undefined) {
-        window.clearTimeout(holdTimer);
-        holdTimer = undefined;
-      }
+        const runId = ++currentRunId;
+        activeTimeline?.kill();
+        if (holdTimer !== undefined) {
+          window.clearTimeout(holdTimer);
+          holdTimer = undefined;
+        }
 
-      activeRun = true;
-      lenisRef.current?.stop();
-      window.dispatchEvent(new CustomEvent("vt:start"));
-      rootEl.classList.add("is-playing");
+        activeRun = true;
+        armSafetyReset();
+        lenisRef.current?.stop();
+        window.dispatchEvent(new CustomEvent("vt:start"));
+        rootEl.classList.add("is-playing");
 
-      const chunkReady = prefetch ?? prefetchVolunteers();
+        const chunkReady = prefetch ?? prefetchVolunteers();
 
-      /* Phase 1: sweep 5 skewed panels in with GPU-composited scaleX, slam the
-         word + star burst, and swap the route underneath the solid cover. */
-      const enterTl = gsap.timeline({
-        onComplete: () => {
-          if (runId !== currentRunId) return;
-
-          const startPeelOut = () => {
+        /* Phase 1: sweep 5 skewed panels in with GPU-composited scaleX, slam the
+           word + star burst, and swap the route underneath the solid cover. */
+        const enterTl = gsap.timeline({
+          onComplete: () => {
             if (runId !== currentRunId) return;
-            const exitTl = gsap.timeline({ onComplete: finish });
-            activeTimeline = exitTl;
-            exitTl
-              .to(
-                word,
-                {
-                  y: -70,
-                  opacity: 0,
-                  scale: 1.12,
-                  rotation: -9,
-                  duration: 0.3,
-                  ease: "power3.in",
-                  force3D: true,
-                },
-                0,
-              )
-              .to(
-                sub,
-                {
-                  opacity: 0,
-                  y: -26,
-                  duration: 0.22,
-                  ease: "power2.in",
-                  force3D: true,
-                },
-                0.02,
-              )
-              .set(panels, { transformOrigin: "right center" }, 0.1)
-              .to(
-                panels,
-                {
-                  scaleX: 0,
-                  duration: 0.5,
-                  stagger: 0.055,
-                  ease: "power4.inOut",
-                  force3D: true,
-                },
-                0.1,
-              );
-          };
 
-          /* Wait for the Volunteers chunk if still in flight (bounded to 400ms)
-             so peeling panels never reveal the Suspense "Loading…" fallback. */
-          const cap = new Promise<void>((resolve) => {
-            holdTimer = window.setTimeout(() => {
-              holdTimer = undefined;
-              resolve();
-            }, MAX_PREFETCH_HOLD_MS);
-          });
+            const startPeelOut = () => {
+              if (runId !== currentRunId) return;
+              const exitTl = gsap.timeline({ onComplete: finish });
+              activeTimeline = exitTl;
+              exitTl
+                .to(
+                  word,
+                  {
+                    y: -70,
+                    opacity: 0,
+                    scale: 1.12,
+                    rotation: -9,
+                    duration: 0.3,
+                    ease: "power3.in",
+                    force3D: true,
+                  },
+                  0,
+                )
+                .to(
+                  sub,
+                  {
+                    opacity: 0,
+                    y: -26,
+                    duration: 0.22,
+                    ease: "power2.in",
+                    force3D: true,
+                  },
+                  0.02,
+                )
+                .set(panels, { transformOrigin: "right center" }, 0.1)
+                .to(
+                  panels,
+                  {
+                    scaleX: 0,
+                    duration: 0.5,
+                    stagger: 0.055,
+                    ease: "power4.inOut",
+                    force3D: true,
+                  },
+                  0.1,
+                );
+            };
 
-          void Promise.race([chunkReady, cap]).then(() => {
-            if (holdTimer !== undefined) {
-              window.clearTimeout(holdTimer);
-              holdTimer = undefined;
+            /* Wait for the Volunteers chunk if still in flight (bounded to 400ms)
+               so peeling panels never reveal the Suspense "Loading…" fallback. */
+            const cap = new Promise<void>((resolve) => {
+              holdTimer = window.setTimeout(() => {
+                holdTimer = undefined;
+                resolve();
+              }, MAX_PREFETCH_HOLD_MS);
+            });
+
+            void Promise.race([chunkReady, cap]).then(() => {
+              if (holdTimer !== undefined) {
+                window.clearTimeout(holdTimer);
+                holdTimer = undefined;
+              }
+              startPeelOut();
+            });
+          },
+        });
+
+        activeTimeline = enterTl;
+        enterTl
+          .set(rootEl, { visibility: "visible", pointerEvents: "auto" })
+          .set(panels, { transformOrigin: "left center", scaleX: 0, force3D: true })
+          /* panels sweep in, skewed like a stack of posters sliding across */
+          .to(
+            panels,
+            {
+              scaleX: 1,
+              duration: 0.5,
+              stagger: 0.055,
+              ease: "power4.inOut",
+              force3D: true,
+            },
+            0,
+          )
+          /* the sticker word slams down on top of the cover */
+          .fromTo(
+            word,
+            { x: 0, y: 0, scale: 2.8, rotation: -16, opacity: 0, force3D: true },
+            {
+              x: 0,
+              y: 0,
+              scale: 1,
+              rotation: -3,
+              opacity: 1,
+              duration: 0.42,
+              ease: "back.out(1.7)",
+              force3D: true,
+            },
+            0.3,
+          )
+          .fromTo(
+            sub,
+            { y: 18, opacity: 0, rotation: 5, force3D: true },
+            {
+              y: 0,
+              opacity: 1,
+              rotation: 2,
+              duration: 0.3,
+              ease: "back.out(2)",
+              force3D: true,
+            },
+            0.55,
+          )
+          .fromTo(
+            stars,
+            { x: 0, y: 0, scale: 0, opacity: 1, rotation: 0, force3D: true },
+            {
+              x: (i: number) => STAR_VECTORS[i % STAR_VECTORS.length].x,
+              y: (i: number) => STAR_VECTORS[i % STAR_VECTORS.length].y,
+              rotation: (i: number) => STAR_VECTORS[i % STAR_VECTORS.length].r,
+              scale: 1,
+              opacity: 0,
+              duration: 0.7,
+              ease: "power2.out",
+              stagger: 0.008,
+              force3D: true,
+            },
+            0.32,
+          )
+          /* swap route underneath the full cover */
+          .add(() => {
+            try {
+              navigate();
+            } catch {
+              /* route swap is best-effort; the curtain still lifts */
             }
-            startPeelOut();
-          });
-        },
-      });
-
-      activeTimeline = enterTl;
-      enterTl
-        .set(rootEl, { visibility: "visible", pointerEvents: "auto" })
-        .set(panels, { transformOrigin: "left center", scaleX: 0, force3D: true })
-        /* panels sweep in, skewed like a stack of posters sliding across */
-        .to(
-          panels,
-          {
-            scaleX: 1,
-            duration: 0.5,
-            stagger: 0.055,
-            ease: "power4.inOut",
-            force3D: true,
-          },
-          0,
-        )
-        /* the sticker word slams down on top of the cover */
-        .fromTo(
-          word,
-          { x: 0, y: 0, scale: 2.8, rotation: -16, opacity: 0, force3D: true },
-          {
-            x: 0,
-            y: 0,
-            scale: 1,
-            rotation: -3,
-            opacity: 1,
-            duration: 0.42,
-            ease: "back.out(1.7)",
-            force3D: true,
-          },
-          0.3,
-        )
-        .fromTo(
-          sub,
-          { y: 18, opacity: 0, rotation: 5, force3D: true },
-          {
-            y: 0,
-            opacity: 1,
-            rotation: 2,
-            duration: 0.3,
-            ease: "back.out(2)",
-            force3D: true,
-          },
-          0.55,
-        )
-        .fromTo(
-          stars,
-          { x: 0, y: 0, scale: 0, opacity: 1, rotation: 0, force3D: true },
-          {
-            x: (i: number) => STAR_VECTORS[i % STAR_VECTORS.length].x,
-            y: (i: number) => STAR_VECTORS[i % STAR_VECTORS.length].y,
-            rotation: (i: number) => STAR_VECTORS[i % STAR_VECTORS.length].r,
-            scale: 1,
-            opacity: 0,
-            duration: 0.7,
-            ease: "power2.out",
-            stagger: 0.008,
-            force3D: true,
-          },
-          0.32,
-        )
-        /* swap route underneath the full cover */
-        .add(() => {
-          try {
-            navigate();
-          } catch {
-            /* route swap is best-effort; the curtain still lifts */
-          }
-        }, 0.8)
-        /* hold full cover until t = 1.32s (matching original peel-out beat) */
-        .to({}, { duration: 0.52 }, 0.8);
+          }, 0.8)
+          /* hold full cover until t = 1.32s (matching original peel-out beat) */
+          .to({}, { duration: 0.52 }, 0.8);
+      } catch {
+        try {
+          navigate();
+        } catch {
+          /* ignore */
+        }
+        finish();
+      }
     };
 
     const handler = (event: Event) => {

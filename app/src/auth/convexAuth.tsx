@@ -5,9 +5,14 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
-import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
+import {
+  ConvexProvider,
+  ConvexProviderWithAuth,
+  ConvexReactClient,
+} from "convex/react";
 import { authClient } from "./client";
 
 const CONVEX_URL = ((import.meta.env.VITE_CONVEX_URL as string | undefined) ?? "").trim();
@@ -20,14 +25,93 @@ export function useConvexConfigured(): boolean {
   return useContext(ConvexConfiguredContext);
 }
 
-let singletonClient: ConvexReactClient | null = null;
+/* ---------- Public (unauthenticated) Convex client with idle close ---------- */
 
-function getConvexClient(): ConvexReactClient | null {
-  if (!CONVEX_URL) return null;
-  if (!singletonClient) {
-    singletonClient = new ConvexReactClient(CONVEX_URL);
+const PUBLIC_IDLE_CLOSE_MS = 10_000;
+
+let publicClient: ConvexReactClient | null = null;
+let publicMountCount = 0;
+let publicIdleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearPublicIdleTimer(): void {
+  if (publicIdleTimer !== null) {
+    globalThis.clearTimeout(publicIdleTimer);
+    publicIdleTimer = null;
   }
-  return singletonClient;
+}
+
+function schedulePublicIdleClose(): void {
+  clearPublicIdleTimer();
+  publicIdleTimer = globalThis.setTimeout(() => {
+    publicIdleTimer = null;
+    if (publicMountCount === 0 && publicClient) {
+      const closing = publicClient;
+      publicClient = null;
+      void closing.close().catch(() => {});
+    }
+  }, PUBLIC_IDLE_CLOSE_MS);
+}
+
+function acquirePublicClientForRender(): ConvexReactClient | null {
+  if (!CONVEX_URL) return null;
+  clearPublicIdleTimer();
+  if (!publicClient) {
+    publicClient = new ConvexReactClient(CONVEX_URL);
+  }
+  // Safety net if a concurrent/StrictMode render is discarded before commit.
+  if (publicMountCount === 0) {
+    schedulePublicIdleClose();
+  }
+  return publicClient;
+}
+
+/**
+ * Unauthenticated Convex provider strictly for public live-score pages
+ * (`/sport/:slug`). Zero Better Auth session or JWT token calls, and closes
+ * its WebSocket 10 seconds after unmount so students navigating away free up
+ * Convex's concurrent-session capacity.
+ */
+export function PublicFixturesProvider({ children }: { children: ReactNode }) {
+  const [client] = useState(() => acquirePublicClientForRender());
+
+  useEffect(() => {
+    if (!client) return;
+    publicMountCount += 1;
+    clearPublicIdleTimer();
+
+    return () => {
+      publicMountCount = Math.max(0, publicMountCount - 1);
+      if (publicMountCount === 0) {
+        schedulePublicIdleClose();
+      }
+    };
+  }, [client]);
+
+  if (!client) {
+    return (
+      <ConvexConfiguredContext.Provider value={false}>
+        {children}
+      </ConvexConfiguredContext.Provider>
+    );
+  }
+
+  return (
+    <ConvexConfiguredContext.Provider value={true}>
+      <ConvexProvider client={client}>{children}</ConvexProvider>
+    </ConvexConfiguredContext.Provider>
+  );
+}
+
+/* ---------- Admin (authenticated) Convex client ---------- */
+
+let adminClient: ConvexReactClient | null = null;
+
+function getAdminConvexClient(): ConvexReactClient | null {
+  if (!CONVEX_URL) return null;
+  if (!adminClient) {
+    adminClient = new ConvexReactClient(CONVEX_URL);
+  }
+  return adminClient;
 }
 
 interface CachedJwt {
@@ -65,10 +149,15 @@ function useBetterAuthForConvex() {
   const userId = session?.user?.id ?? null;
   const isSignedIn = Boolean(userId);
   const cacheRef = useRef<CachedJwt | null>(null);
+  const inFlightRef = useRef<{ userId: string; promise: Promise<string | null> } | null>(null);
 
   useEffect(() => {
     if (!userId) {
       cacheRef.current = null;
+      inFlightRef.current = null;
+    } else if (cacheRef.current && cacheRef.current.userId !== userId) {
+      cacheRef.current = null;
+      inFlightRef.current = null;
     }
   }, [userId]);
 
@@ -89,23 +178,46 @@ function useBetterAuthForConvex() {
         return cached.token;
       }
 
-      try {
-        const res = await authClient.token();
-        const token = res.data?.token ?? null;
-        if (token) {
-          cacheRef.current = {
-            token,
-            expMs: decodeJwtExpMs(token),
-            userId,
-          };
-        } else {
-          cacheRef.current = null;
-        }
-        return token;
-      } catch {
-        cacheRef.current = null;
-        return null;
+      if (
+        !forceRefreshToken &&
+        inFlightRef.current &&
+        inFlightRef.current.userId === userId
+      ) {
+        return inFlightRef.current.promise;
       }
+
+      const entry: { userId: string; promise: Promise<string | null> } = {
+        userId,
+        promise: Promise.resolve(null),
+      };
+
+      const promise = (async (): Promise<string | null> => {
+        try {
+          const res = await authClient.token();
+          const token = res.data?.token ?? null;
+          if (token) {
+            cacheRef.current = {
+              token,
+              expMs: decodeJwtExpMs(token),
+              userId,
+            };
+          } else {
+            cacheRef.current = null;
+          }
+          return token;
+        } catch {
+          cacheRef.current = null;
+          return null;
+        }
+      })().finally(() => {
+        if (inFlightRef.current === entry) {
+          inFlightRef.current = null;
+        }
+      });
+
+      entry.promise = promise;
+      inFlightRef.current = entry;
+      return promise;
     },
     [userId],
   );
@@ -121,12 +233,12 @@ function useBetterAuthForConvex() {
 }
 
 /**
- * Scoped Convex provider mounted ONLY around fixture-reading/writing pages
- * (SportPage, AdminPage, AdminTeamPage). Lazily instantiates the singleton
- * `ConvexReactClient` only when mounted and when `VITE_CONVEX_URL` is set.
+ * Authenticated Convex provider mounted ONLY around organiser fixture-control
+ * pages (`/admin` and `/admin/team/:id`). Public pages must use
+ * `PublicFixturesProvider` instead.
  */
 export function FixturesProvider({ children }: { children: ReactNode }) {
-  const client = useMemo(() => getConvexClient(), []);
+  const client = useMemo(() => getAdminConvexClient(), []);
 
   if (!client) {
     return (

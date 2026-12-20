@@ -27,6 +27,7 @@ export function useMeQuery(enabled = true) {
   return useQuery<MeProfile, ApiError>({
     queryKey: queryKeys.me,
     queryFn: ({ signal }) => apiGet<MeProfile>("/api/me", { signal }),
+    staleTime: 5 * 60_000,
     enabled,
   });
 }
@@ -35,7 +36,7 @@ export function useSportFormatsQuery() {
   return useQuery<SportFormat[], ApiError>({
     queryKey: queryKeys.formats,
     queryFn: ({ signal }) => apiGet<SportFormat[]>("/api/sports/formats", { signal }),
-    staleTime: 5 * 60_000,
+    staleTime: Infinity,
   });
 }
 
@@ -47,9 +48,9 @@ export function useMyTeamsQuery(enabled = true) {
   });
 }
 
-export function useTeamFeedQuery(params: { sport?: string; search?: string } = {}) {
-  const sport = params.sport && params.sport !== "All sports" ? params.sport : undefined;
-  const search = params.search?.trim() || undefined;
+export function useTeamFeedQuery(params?: { sport?: string; search?: string }) {
+  const sport = params?.sport && params.sport !== "All sports" ? params.sport : undefined;
+  const search = params?.search?.trim() || undefined;
 
   return useQuery<TeamFeedResponse, ApiError>({
     queryKey: queryKeys.teams.feed(sport, search),
@@ -60,6 +61,7 @@ export function useTeamFeedQuery(params: { sport?: string; search?: string } = {
       const qs = sp.toString();
       return apiGet<TeamFeedResponse>(qs ? `/api/teams/feed?${qs}` : "/api/teams/feed", { signal });
     },
+    staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
 }
@@ -137,7 +139,8 @@ export function useCreateTeamMutation() {
     onSuccess: async () => {
       toast.success("Team created!");
       await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.teams.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.teams.mine }),
+        qc.invalidateQueries({ queryKey: queryKeys.teams.feedRoot }),
         qc.invalidateQueries({ queryKey: queryKeys.admin.stats }),
       ]);
     },
@@ -153,9 +156,13 @@ export function useSendJoinRequestMutation() {
   return useMutation<SendJoinRequestResponse, ApiError, string>({
     mutationFn: (teamId) =>
       apiMutate<SendJoinRequestResponse>(`/api/teams/${teamId}/join-requests`, {}, "POST"),
-    onSuccess: async () => {
+    onSuccess: async (_data, teamId) => {
       toast.success("Join request sent!");
-      await qc.invalidateQueries({ queryKey: queryKeys.teams.all });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.teams.detail(teamId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.teams.mine }),
+        qc.invalidateQueries({ queryKey: queryKeys.teams.feedRoot }),
+      ]);
     },
     onError: (err) => {
       toast.error(apiErrorMessage(err));
@@ -177,7 +184,7 @@ export function useDecideJoinRequestMutation(teamId: string) {
         qc.invalidateQueries({ queryKey: queryKeys.teams.detail(teamId) }),
         qc.invalidateQueries({ queryKey: queryKeys.teams.joinRequests(teamId) }),
         qc.invalidateQueries({ queryKey: queryKeys.teams.mine }),
-        qc.invalidateQueries({ queryKey: queryKeys.teams.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.teams.feedRoot }),
       ]);
     },
     onError: (err) => {
@@ -197,7 +204,7 @@ export function useKickMemberMutation(teamId: string) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.teams.detail(teamId) }),
         qc.invalidateQueries({ queryKey: queryKeys.teams.mine }),
-        qc.invalidateQueries({ queryKey: queryKeys.teams.all }),
+        qc.invalidateQueries({ queryKey: queryKeys.teams.feedRoot }),
       ]);
     },
     onError: (err) => {
@@ -211,11 +218,13 @@ export function useDeleteTeamMutation() {
 
   return useMutation<null, ApiError, string>({
     mutationFn: (teamId) => apiMutate<null>(`/api/teams/${teamId}`, {}, "DELETE"),
-    onSuccess: async () => {
+    onSuccess: (_data, teamId) => {
       toast.success("Team deleted");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: queryKeys.teams.all }),
-        qc.invalidateQueries({ queryKey: queryKeys.admin.stats }),
+      qc.removeQueries({ queryKey: queryKeys.teams.detail(teamId) });
+      qc.removeQueries({ queryKey: queryKeys.teams.joinRequests(teamId) });
+      void Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.teams.mine }),
+        qc.invalidateQueries({ queryKey: queryKeys.teams.feedRoot }),
       ]);
     },
     onError: (err) => {
@@ -232,7 +241,10 @@ export function useUpdateProfileMutation() {
     onSuccess: async (updated) => {
       qc.setQueryData<MeProfile>(queryKeys.me, updated);
       toast.success("Phone number saved");
-      await qc.invalidateQueries({ queryKey: queryKeys.teams.all });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.me }),
+        qc.invalidateQueries({ queryKey: queryKeys.teams.mine }),
+      ]);
     },
     onError: (err) => {
       toast.error(apiErrorMessage(err));
@@ -246,6 +258,9 @@ export function useChangePasswordMutation() {
   return useMutation<unknown, ApiError, ChangePasswordPayload>({
     mutationFn: (payload) => apiMutate<unknown>("/api/me/change-password", payload, "POST"),
     onSuccess: async () => {
+      qc.setQueryData<MeProfile>(queryKeys.me, (prev) =>
+        prev ? { ...prev, mustChangePassword: false } : prev,
+      );
       toast.success("Password updated!");
       await qc.invalidateQueries({ queryKey: queryKeys.me });
     },

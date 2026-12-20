@@ -249,6 +249,8 @@ export const SPORTS: readonly SportMeta[] = [
   },
 ];
 
+export const SPORT_SLUGS: readonly SportSlug[] = SPORTS.map((sport) => sport.slug);
+
 export const SPORT_BY_SLUG: Record<string, SportMeta> = Object.fromEntries(
   SPORTS.map((sport) => [sport.slug, sport]),
 );
@@ -263,6 +265,18 @@ export const SPORT_BY_NAME: Record<string, SportMeta> = Object.fromEntries(
 export const SPORT_ART_COLORS: Record<string, string> = Object.fromEntries(
   SPORTS.map((sport) => [sport.name, sport.color]),
 );
+
+/** Extracts up to 2 uppercase initials from a display name. */
+export function getInitials(name: string): string {
+  const letters = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+  return letters || "?";
+}
 
 /** Display order used in dashboard filter bars and fixture managers. */
 export const SPORT_ORDER = [

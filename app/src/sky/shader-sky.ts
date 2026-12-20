@@ -18,6 +18,8 @@ export interface ShaderSkyOptions {
   paused?: boolean;
   onThemeChange?: (dark: boolean) => void;
   onFirstFrame?: () => void;
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
 }
 
 export interface ShaderSkyController {
@@ -538,6 +540,7 @@ export function createShaderSky(
   let onScreen = true;
   let transitionPaused = false;
   let hasDrawnFirstFrame = false;
+  let restoredPendingCallback = false;
   let forceDraw = true;
   let last = 0;
   let clock = 0;
@@ -779,24 +782,31 @@ export function createShaderSky(
 
     if (!hasDrawnFirstFrame) {
       hasDrawnFirstFrame = true;
-      options.onFirstFrame?.();
+      if (restoredPendingCallback) {
+        restoredPendingCallback = false;
+        options.onContextRestored?.();
+      } else {
+        options.onFirstFrame?.();
+      }
     }
 
     /* Adaptive resolution scaling across ALL devices: measure actual intervals
-       between draws (ignoring tab/offscreen gaps > 500ms). */
+       between draws (ignoring tab/offscreen gaps > 500ms). React quickly after
+       10 slow frames so weak GPUs smoothly downscale without stutter. */
     const nowDraw = performance.now();
     if (lastDrawAt !== null) {
       const interval = nowDraw - lastDrawAt;
       if (interval < 500) {
         frameEma =
-          frameEma === null ? interval : frameEma * 0.9 + interval * 0.1;
+          frameEma === null ? interval : frameEma * 0.8 + interval * 0.2;
       }
     }
     lastDrawAt = nowDraw;
     drawsSinceAdapt++;
+    const adaptWindow = 10;
     const adaptThreshold = mobileMedia.matches ? 55 : 52;
     if (
-      drawsSinceAdapt >= 30 &&
+      drawsSinceAdapt >= adaptWindow &&
       frameEma !== null &&
       frameEma > adaptThreshold &&
       adaptiveScale > 0.45
@@ -805,7 +815,7 @@ export function createShaderSky(
       frameEma = null;
       drawsSinceAdapt = 0;
       resize();
-    } else if (drawsSinceAdapt >= 30) {
+    } else if (drawsSinceAdapt >= adaptWindow) {
       drawsSinceAdapt = 0;
     }
 
@@ -854,10 +864,13 @@ export function createShaderSky(
     e.preventDefault();
     lost = true;
     haltRaf();
+    options.onContextLost?.();
   };
   const onRestored = () => {
     if (destroyed || !initGl()) return;
     lost = false;
+    hasDrawnFirstFrame = false;
+    restoredPendingCallback = true;
     gl.viewport(0, 0, canvas.width, canvas.height);
     wake(true);
   };
