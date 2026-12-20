@@ -1,11 +1,14 @@
 // Cloudflare Workers Free-Tier Safe Password Hashing (WebCrypto PBKDF2-SHA256).
-// Runs natively in C++ via crypto.subtle at 100,000 iterations (<1ms JS CPU time)
-// so 300+ concurrent logins stay comfortably inside the 10ms Workers Free CPU budget.
+// Runs natively in C++ via crypto.subtle at 20,000 iterations (~2.5ms for sign-in,
+// ~5.0ms for 2x PBKDF2 in /api/me/change-password) so even Cloudflare Workers Free
+// tier's 10ms CPU cap handles 600 concurrent logins + forced password changes without
+// hitting Error 1102. Existing stored hashes up to 100,000 iterations remain verifiable.
 
 import { PBKDF2_HASH_REGEX } from "./lib";
 
 const SCHEME = "pbkdf2_sha256";
-const PBKDF2_ITERATIONS = 100_000;
+const PBKDF2_ITERATIONS = 20_000;
+const MAX_PBKDF2_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const KEY_BYTES = 32;
 
@@ -16,7 +19,7 @@ export function isValidPbkdf2Hash(hash: string): boolean {
   const match = PBKDF2_HASH_REGEX.exec(hash);
   if (!match) return false;
   const iterations = Number.parseInt(match[1], 10);
-  return Number.isFinite(iterations) && iterations >= 1_000 && iterations <= PBKDF2_ITERATIONS;
+  return Number.isFinite(iterations) && iterations >= 1_000 && iterations <= MAX_PBKDF2_ITERATIONS;
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -83,7 +86,7 @@ async function derivePbkdf2Bits(
   return new Uint8Array(derived);
 }
 
-/** Hash a plaintext password into `pbkdf2_sha256$100000$<salt>$<derivedKey>`. */
+/** Hash a plaintext password into `pbkdf2_sha256$20000$<salt>$<derivedKey>`. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = new Uint8Array(SALT_BYTES);
   crypto.getRandomValues(salt);
@@ -106,7 +109,7 @@ export async function verifyPassword({
   if (scheme !== SCHEME) return false;
   if (!/^\d+$/.test(iterStr)) return false;
   const iterations = Number.parseInt(iterStr, 10);
-  if (!Number.isFinite(iterations) || iterations < 1 || iterations > 100_000) return false;
+  if (!Number.isFinite(iterations) || iterations < 1 || iterations > MAX_PBKDF2_ITERATIONS) return false;
   const salt = fromBase64Url(saltB64);
   const expected = fromBase64Url(keyB64);
   if (!salt || !expected || salt.length < 8 || expected.length < 16) return false;

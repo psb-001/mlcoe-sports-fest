@@ -9,7 +9,7 @@ import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
 const PBKDF2_SCHEME = "pbkdf2_sha256";
-const PBKDF2_ITERATIONS = 100_000;
+const PBKDF2_ITERATIONS = 20_000;
 const PBKDF2_SALT_BYTES = 16;
 const PBKDF2_KEY_BYTES = 32;
 
@@ -47,7 +47,7 @@ export const FORMATS = [
 /**
  * Pre-hash a plaintext password locally in Node using the exact format
  * verified by `app/worker/password.ts`:
- *   `pbkdf2_sha256$100000$<saltB64Url>$<dkB64Url>`
+ *   `pbkdf2_sha256$20000$<saltB64Url>$<dkB64Url>`
  * Keeps bulk provisioning at 0ms PBKDF2 CPU inside the Cloudflare Worker.
  */
 export function hashPasswordNode(password) {

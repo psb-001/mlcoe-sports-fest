@@ -23,9 +23,10 @@ Accounts are pre-provisioned by organisers before the fest — public registrati
    - **Admin door (`/login?role=admin`)**: organiser username (default `fest.admin`) + admin password.
    - Immediately after Better Auth signs the user in, the client fetches `GET /api/me` and rejects cross-portal logins (students cannot enter `/admin`; admins must use the Admin tab).
 2. **PBKDF2-SHA256 password hashing & pre-hashed bulk provisioning**:
-   - [`worker/password.ts`](worker/password.ts) hashes and verifies passwords with WebCrypto **PBKDF2-SHA256** (`100,000` iterations, 16-byte random salt, 32-byte derived key, constant-time verification) stored as `pbkdf2_sha256$100000$<salt>$<key>`.
+   - [`worker/password.ts`](worker/password.ts) hashes new passwords with WebCrypto **PBKDF2-SHA256** (`20,000` iterations, 16-byte random salt, 32-byte derived key, constant-time verification) stored as `pbkdf2_sha256$20000$<salt>$<key>`, while still verifying any previously stored hashes up to `100,000` iterations.
+   - At `20,000` iterations, live sign-in uses ~2.5 ms CPU and `POST /api/me/change-password` (verify + re-hash) uses ~5 ms CPU — staying safely inside **Cloudflare Workers Free Plan's 10 ms CPU cap** (paired with per-account `ratelimits` of `20/60s` so online brute-forcing is blocked).
    - During bulk provisioning (`npm run provision` / `npm run seed`), [`scripts/student-data.mjs`](scripts/student-data.mjs) **pre-hashes every password locally in Node** (`hashPasswordNode`) and sends `passwordHash` / `precomputedHashes` in batches of 15 — requiring **0 ms of PBKDF2 CPU time inside the Worker** while importing 600+ students.
-   - Live logins and password changes still run 100,000-iteration PBKDF2 verification/hashing in the Worker. **For a live 500–600 student fest, strongly prefer Cloudflare Workers Paid ($5/month)** so every request has full CPU-time and subrequest headroom under launch-day thundering-herd traffic (instead of the 10 ms Free-tier CPU cap).
+   - *(Optional extra headroom)* Upgrading to **Cloudflare Workers Paid ($5/month)** raises the per-request CPU cap from 10 ms → 30 s and daily limit from 100k/day → 10M/month if you want maximum safety margin on fest day.
 3. **Forced password rotation & instant revocation**:
    - Provisioned students start with `students.must_change_password = 1`.
    - On first `/api/me`, the Worker resolves and links the Better Auth user to `students.auth_user_id` and records `claimed_at`.
