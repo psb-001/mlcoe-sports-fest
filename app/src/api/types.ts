@@ -1,5 +1,4 @@
-// API shapes returned by the Cloudflare Worker (D1). Field-for-field the
-// same shapes the old Convex functions returned, so pages barely changed.
+// API shapes returned by the Cloudflare Worker API (Hono + Drizzle + D1).
 
 export interface MeProfile {
   _id: string;
@@ -56,6 +55,20 @@ export interface EnrichedTeam {
   myRelation: TeamRelation;
 }
 
+export type MyTeamRow = EnrichedTeam & {
+  myRole: "captain" | "member";
+};
+
+export interface TeamFeedResponse {
+  teams: EnrichedTeam[];
+  totalBranchTeams: number;
+}
+
+export interface AdminTeamsResponse {
+  teams: EnrichedTeam[];
+  totalTeams: number;
+}
+
 export interface RosterRow {
   _id: string;
   initials: string;
@@ -89,5 +102,33 @@ export interface AdminStats {
   fullTeamCount: number;
   totalTeamCount: number;
   totalPlayerSlots: number;
-  fixtureCount: number;
+  fixtureCount?: number;
+}
+
+export interface CreateTeamPayload {
+  name: string;
+  formatCode: string;
+  note?: string;
+}
+
+export interface CreateTeamResponse {
+  teamId: string;
+}
+
+export interface SendJoinRequestResponse {
+  requestId: string;
+}
+
+export interface DecideJoinRequestPayload {
+  requestId: string;
+  decision: "approved" | "declined";
+}
+
+export interface UpdateProfilePayload {
+  phone?: string;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
 }

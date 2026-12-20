@@ -1,10 +1,10 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-// Convex now holds ONLY the live-score/fixture data (realtime scoreboard).
+// Convex holds ONLY the live-score/fixture data (realtime scoreboard).
 // Students, teams and join requests live in Cloudflare D1 behind the Worker
-// API; identity is Clerk. Fixtures reference D1 teams by their string id and
-// carry a snapshot of the team names, so no cross-database joins are needed.
+// API; identity is Better Auth. Fixtures reference D1 teams by their string id
+// and carry a snapshot of the team names, so no cross-database joins are needed.
 export const stageValidator = v.union(
   v.literal("League"),
   v.literal("Qualifier"),

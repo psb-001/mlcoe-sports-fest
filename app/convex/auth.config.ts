@@ -1,31 +1,34 @@
+/// <reference types="node" />
 import type { AuthConfig } from "convex/server";
 
-// Clerk is the identity provider for the whole app. The frontend sends the
-// Clerk "convex" JWT template token via ConvexProviderWithClerk.
-// Set CLERK_JWT_ISSUER_DOMAIN on the Convex deployment, e.g.
-//   npx convex env set CLERK_JWT_ISSUER_DOMAIN <your-clerk-frontend-api-url>
+// Better Auth (served from the Cloudflare Worker at /api/auth/*) is the
+// identity provider for the whole app. The frontend exchanges the Better Auth
+// session cookie for a short-lived RS256 JWT via `authClient.token()` and
+// supplies it to Convex through `ConvexProviderWithAuth`.
 //
-// Clerk JWT template spec — Dashboard -> JWT templates -> "convex" (created by
-// activating Clerk's Convex integration; ConvexProviderWithClerk fetches
-// getToken({ template: "convex" })). Paste exactly these custom claims
-// (Clerk auto-adds azp/exp/iat/iss/jti/nbf/sub — do not include or override):
-// {
-//   "aud": "convex",
-//   "role": "{{user.public_metadata.role}}"
-// }
-// - "aud" is pre-mapped by the Convex integration; verify it stays "convex"
-//   (it must match applicationID below).
-// - "role" MUST come from public_metadata (set only via the Clerk Backend
-//   API), NEVER unsafe_metadata (user-editable). fixtures.ts trusts ONLY
-//   this top-level `role` claim: "admin" = full fixture CRUD, "scorer" =
-//   score updates only, anything else (incl. missing/null) is denied.
-//   Provisioning sets public_metadata.role; users need a token refresh
-//   after it changes.
+// Set BETTER_AUTH_URL on the Convex deployment, e.g.:
+//   npx convex env set BETTER_AUTH_URL https://sports.mlcoe.edu
+//
+// Better Auth's JWT plugin signs RS256 tokens with:
+//   iss  = BETTER_AUTH_URL
+//   aud  = "convex"
+//   role = user's role ("admin" | "scorer" | "student")
+//
+// fixtures.ts trusts ONLY the top-level `role` claim: "admin" = full fixture
+// CRUD, "scorer" = score updates only, anything else (incl. missing/null) is
+// denied.
+const authBaseUrl = (process.env.BETTER_AUTH_URL ?? "").replace(/\/+$/, "");
+
 export default {
-  providers: [
-    {
-      domain: process.env.CLERK_JWT_ISSUER_DOMAIN!,
-      applicationID: "convex",
-    },
-  ],
+  providers: authBaseUrl
+    ? [
+        {
+          type: "customJwt",
+          applicationID: "convex",
+          issuer: authBaseUrl,
+          jwks: `${authBaseUrl}/api/auth/jwks`,
+          algorithm: "RS256",
+        },
+      ]
+    : [],
 } satisfies AuthConfig;

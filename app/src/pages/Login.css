@@ -196,6 +196,10 @@
   width: 23px; height: 23px; border-radius: 7px;
   border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink);
 }
+.login-page .checkbox-row:has(input:focus-visible) .cb {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 .login-forgot { font-size: 14.5px; color: var(--muted); }
 .login-page .btn-p.login-submit {
   width: 100%; height: 52px; margin-top: 2px;

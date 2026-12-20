@@ -3,7 +3,7 @@ import { defineField, defineType } from 'sanity';
 /* Studio schemas — these define the dashboard forms editors see at
    /studio. Field names here must match the GROQ projections in
    client.ts. Keep the sport list in sync with SPORT_ORDER in
-   src/data/fixtures.ts. */
+   src/data/sports.ts. */
 
 export const galleryPhotoType = defineType({
   name: 'galleryPhoto',

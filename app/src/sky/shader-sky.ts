@@ -1,25 +1,54 @@
-// @ts-nocheck - vendored 23rd.dev Shader Sky engine (JS build), kept as-is.
-const LIGHT_COLORS = ["#2478C8", "#8ECBF2", "#F7FBFF", "#C5D8EC"];
-const DARK_COLORS = ["#9AA3AD", "#C8CED4", "#5C6570", "#3F4750"];
-const LIGHT_FALLBACK = {
+/* Vendored & optimized 23rd.dev Shader Sky volumetric cloud WebGL engine. */
+
+export type ShaderSkyTheme = "auto" | "light" | "dark";
+
+export interface ShaderSkyOptions {
+  speed?: number;
+  coverage?: number;
+  intensity?: number;
+  amount?: number;
+  scale?: number;
+  variation?: number;
+  interactive?: boolean;
+  lightning?: boolean;
+  glass?: boolean;
+  glassSize?: number;
+  theme?: ShaderSkyTheme;
+  colors?: readonly string[];
+  paused?: boolean;
+  onThemeChange?: (dark: boolean) => void;
+  onFirstFrame?: () => void;
+}
+
+export interface ShaderSkyController {
+  setOptions(next: Partial<ShaderSkyOptions>): void;
+  destroy(): void;
+}
+
+export const LIGHT_COLORS = ["#2478C8", "#8ECBF2", "#F7FBFF", "#C5D8EC"] as const;
+export const DARK_COLORS = ["#9AA3AD", "#C8CED4", "#5C6570", "#3F4750"] as const;
+
+export const LIGHT_FALLBACK = {
   backgroundColor: "#5BA3DC",
   backgroundImage: [
     "linear-gradient(180deg, #2478C8 0%, #5BA3DC 48%, #8ECBF2 100%)",
     "radial-gradient(28% 18% at 22% 68%, #F7FBFF 0%, transparent 70%)",
     "radial-gradient(24% 16% at 74% 42%, #F7FBFF 0%, transparent 68%)",
-    "radial-gradient(20% 14% at 88% 76%, #C5D8EC 0%, transparent 70%)"
-  ].join(", ")
+    "radial-gradient(20% 14% at 88% 76%, #C5D8EC 0%, transparent 70%)",
+  ].join(", "),
 };
-const DARK_FALLBACK = {
+
+export const DARK_FALLBACK = {
   backgroundColor: "#A8B0B8",
   backgroundImage: [
     "linear-gradient(180deg, #9AA3AD 0%, #B0B7BF 46%, #C8CED4 100%)",
     "radial-gradient(32% 22% at 24% 62%, #5C6570 0%, transparent 70%)",
     "radial-gradient(26% 18% at 76% 34%, #3F4750 0%, transparent 68%)",
-    "radial-gradient(22% 16% at 58% 80%, #5C6570 0%, transparent 70%)"
-  ].join(", ")
+    "radial-gradient(22% 16% at 58% 80%, #5C6570 0%, transparent 70%)",
+  ].join(", "),
 };
-function skyFallback(colors, dark) {
+
+export function skyFallback(colors?: readonly string[], dark = false) {
   if (colors && colors.length > 0) {
     const c1 = colors[0] ?? LIGHT_COLORS[0];
     const c2 = colors[1] ?? LIGHT_COLORS[1];
@@ -31,21 +60,21 @@ function skyFallback(colors, dark) {
         `linear-gradient(180deg, ${c1} 0%, ${c2} 100%)`,
         `radial-gradient(28% 18% at 22% 68%, ${c3} 0%, transparent 70%)`,
         `radial-gradient(24% 16% at 74% 42%, ${c3} 0%, transparent 68%)`,
-        `radial-gradient(20% 14% at 88% 76%, ${c4} 0%, transparent 70%)`
-      ].join(", ")
+        `radial-gradient(20% 14% at 88% 76%, ${c4} 0%, transparent 70%)`,
+      ].join(", "),
     };
   }
   return dark ? DARK_FALLBACK : LIGHT_FALLBACK;
 }
+
 const VERT = `
 attribute vec2 a_position;
 void main() {
   gl_Position = vec4(a_position, 0.0, 1.0);
 }
 `;
-const FRAG = `
-precision highp float;
 
+const FRAG_BODY = `
 uniform vec2 u_resolution;
 uniform float u_time;
 uniform float u_speed;
@@ -70,8 +99,6 @@ const float BASE = 1.0;
 const float TOP = 1.9;
 // Past this distance the layer is haze, not clouds.
 const float FAR = 34.0;
-const int STEPS = 36;
-const int LIGHT_STEPS = 3;
 // Horizon just inside the bottom edge, like a photo taken from a hill.
 const float TILT = 0.46;
 
@@ -81,7 +108,7 @@ float hash(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
-// Value noise from a 256\xB2 random texture: one lookup per sample.
+// Value noise from a 256² random texture: one lookup per sample.
 float noise2(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -104,7 +131,7 @@ float luma(vec3 c) {
   return dot(c, vec3(0.2126, 0.7152, 0.0722));
 }
 
-// Henyey\u2013Greenstein, scaled so isotropic scattering is 1.
+// Henyey-Greenstein, scaled so isotropic scattering is 1.
 float phaseHG(float mu, float g) {
   float g2 = g * g;
   return (1.0 - g2) / pow(1.0 + g2 - 2.0 * g * mu, 1.5);
@@ -202,7 +229,7 @@ void main() {
             od += density(lp * freq + drift, lh, cov, t, 0.0);
           }
           od *= 0.12 * sigma * 0.5;
-          // Beer\u2013Lambert with a softer tail standing in for multiple scattering.
+          // Beer-Lambert with a softer tail standing in for multiple scattering.
           float beer = max(exp(-od), exp(-od * 0.25) * 0.6);
           float powder = 1.0 - exp(-d * 5.0);
           vec3 ambient = mix(u_c4 * mix(0.82, 0.62, storm), mix(u_c1, u_c3, 0.6), hf);
@@ -242,34 +269,54 @@ void main() {
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
-const MAX_PIXELS = 72e4;
-const NOISE_SIZE = 256;
-function isDev() {
-  return typeof process !== "undefined" && true;
+
+function buildFragmentShader(lowQuality: boolean): string {
+  const precision = lowQuality ? "mediump" : "highp";
+  const steps = lowQuality ? 22 : 30;
+  const lightSteps = lowQuality ? 2 : 3;
+  return `precision ${precision} float;\n#define STEPS ${steps}\n#define LIGHT_STEPS ${lightSteps}\n${FRAG_BODY}`;
 }
-function hexToRgb(hex) {
+
+const MAX_PIXELS_DESKTOP = 320_000;
+const MAX_PIXELS_MOBILE = 160_000;
+const NOISE_SIZE = 256;
+
+function isDev(): boolean {
+  return Boolean(import.meta.env?.DEV);
+}
+
+type RgbTuple = [number, number, number];
+
+function hexToRgb(hex: string): RgbTuple {
   const h = hex.replace("#", "").trim();
-  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.padEnd(6, "0").slice(0, 6);
+  const full =
+    h.length === 3
+      ? h
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : h.padEnd(6, "0").slice(0, 6);
   const n = Number.parseInt(full, 16);
   if (Number.isNaN(n)) return [0.14, 0.47, 0.78];
-  return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
-function noiseTexels() {
+
+function noiseTexels(): Uint8Array {
   const size = NOISE_SIZE;
   const data = new Uint8Array(size * size * 4);
   let seed = 573;
   const rand = () => {
-    seed = seed + 1831565813 | 0;
-    let r = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r;
-    return ((r ^ r >>> 14) >>> 0) / 4294967296;
+    seed = (seed + 1831565813) | 0;
+    let r = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
   };
   for (let i = 0; i < size * size; i++) {
     data[i * 4] = Math.floor(rand() * 256);
   }
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const from = (y - 239 & size - 1) * size + (x - 37 & size - 1);
+      const from = ((y - 239) & (size - 1)) * size + ((x - 37) & (size - 1));
       const i = (y * size + x) * 4;
       data[i + 1] = data[from * 4];
       data[i + 2] = 0;
@@ -278,7 +325,8 @@ function noiseTexels() {
   }
   return data;
 }
-function isDarkTheme() {
+
+export function isDarkTheme(): boolean {
   if (typeof document === "undefined") return false;
   const root = document.documentElement;
   if (root.classList.contains("dark")) return true;
@@ -288,12 +336,18 @@ function isDarkTheme() {
   if (dataTheme === "light") return false;
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
-function resolveDark(theme) {
+
+export function resolveDark(theme: ShaderSkyTheme): boolean {
   if (theme === "dark") return true;
   if (theme === "light") return false;
   return isDarkTheme();
 }
-function compile(gl, type, source) {
+
+function compile(
+  gl: WebGLRenderingContext,
+  type: number,
+  source: string,
+): WebGLShader | null {
   const shader = gl.createShader(type);
   if (!shader) return null;
   gl.shaderSource(shader, source);
@@ -302,7 +356,7 @@ function compile(gl, type, source) {
     if (isDev()) {
       console.warn(
         "ShaderSky: shader failed to compile\n",
-        gl.getShaderInfoLog(shader)
+        gl.getShaderInfoLog(shader),
       );
     }
     gl.deleteShader(shader);
@@ -310,8 +364,12 @@ function compile(gl, type, source) {
   }
   return shader;
 }
-function createShaderSky(canvas, initial = {}) {
-  let options = {
+
+export function createShaderSky(
+  canvas: HTMLCanvasElement,
+  initial: ShaderSkyOptions = {},
+): ShaderSkyController | null {
+  let options: ShaderSkyOptions = {
     speed: 0.1,
     coverage: 0.5,
     intensity: 0.9,
@@ -323,46 +381,75 @@ function createShaderSky(canvas, initial = {}) {
     glass: false,
     glassSize: 7,
     theme: "auto",
-    ...initial
+    ...initial,
   };
+
+  const mobileMedia = window.matchMedia("(pointer: coarse), (max-width: 800px)");
+  const lowQualityShader = mobileMedia.matches;
+
   const mouse = { x: 0.5, y: 0.5 };
   const targetMouse = { x: 0.5, y: 0.5 };
   let reduce = false;
   let dark = resolveDark(options.theme ?? "auto");
   options.onThemeChange?.(dark);
+
+  /* low-power prevents waking discrete GPUs on dual-GPU laptops. */
   const gl = canvas.getContext("webgl", {
     alpha: false,
     antialias: false,
     depth: false,
     stencil: false,
-    powerPreference: "high-performance"
+    powerPreference: "low-power",
   });
   if (!gl) return null;
-  let vs = null;
-  let fs = null;
-  let program = null;
-  let buf = null;
-  let noiseTex = null;
-  let uResolution = null;
-  let uTime = null;
-  let uSpeed = null;
-  let uCoverage = null;
-  let uIntensity = null;
-  let uAmount = null;
-  let uScale = null;
-  let uVariation = null;
-  let uGlass = null;
-  let uGlassSize = null;
-  let uC1 = null;
-  let uC2 = null;
-  let uC3 = null;
-  let uC4 = null;
-  let uMouse = null;
-  let uFlash = null;
-  let uFlashPos = null;
+
+  let vs: WebGLShader | null = null;
+  let fs: WebGLShader | null = null;
+  let program: WebGLProgram | null = null;
+  let buf: WebGLBuffer | null = null;
+  let noiseTex: WebGLTexture | null = null;
+
+  let uResolution: WebGLUniformLocation | null = null;
+  let uTime: WebGLUniformLocation | null = null;
+  let uSpeed: WebGLUniformLocation | null = null;
+  let uCoverage: WebGLUniformLocation | null = null;
+  let uIntensity: WebGLUniformLocation | null = null;
+  let uAmount: WebGLUniformLocation | null = null;
+  let uScale: WebGLUniformLocation | null = null;
+  let uVariation: WebGLUniformLocation | null = null;
+  let uGlass: WebGLUniformLocation | null = null;
+  let uGlassSize: WebGLUniformLocation | null = null;
+  let uC1: WebGLUniformLocation | null = null;
+  let uC2: WebGLUniformLocation | null = null;
+  let uC3: WebGLUniformLocation | null = null;
+  let uC4: WebGLUniformLocation | null = null;
+  let uMouse: WebGLUniformLocation | null = null;
+  let uFlash: WebGLUniformLocation | null = null;
+  let uFlashPos: WebGLUniformLocation | null = null;
+
+  /* Cached static uniforms + parsed RGB palette so tick() only uploads uTime
+     (plus uMouse/uFlash only when interactive/lightning are active). */
+  let uniformsDirty = true;
+  let cachedPalette: [RgbTuple, RgbTuple, RgbTuple, RgbTuple] = [
+    hexToRgb(LIGHT_COLORS[0]),
+    hexToRgb(LIGHT_COLORS[1]),
+    hexToRgb(LIGHT_COLORS[2]),
+    hexToRgb(LIGHT_COLORS[3]),
+  ];
+
+  const recomputePalette = () => {
+    const src = options.colors ?? (dark ? DARK_COLORS : LIGHT_COLORS);
+    cachedPalette = [
+      hexToRgb(src[0 % src.length] ?? LIGHT_COLORS[0]),
+      hexToRgb(src[1 % src.length] ?? LIGHT_COLORS[1]),
+      hexToRgb(src[2 % src.length] ?? LIGHT_COLORS[2]),
+      hexToRgb(src[3 % src.length] ?? LIGHT_COLORS[3]),
+    ];
+  };
+
   const initGl = () => {
     vs = compile(gl, gl.VERTEX_SHADER, VERT);
-    fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+    fs = compile(gl, gl.FRAGMENT_SHADER, buildFragmentShader(lowQualityShader));
     if (!vs || !fs) {
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
@@ -381,7 +468,7 @@ function createShaderSky(canvas, initial = {}) {
       if (isDev()) {
         console.warn(
           "ShaderSky: program failed to link\n",
-          gl.getProgramInfoLog(program)
+          gl.getProgramInfoLog(program),
         );
       }
       gl.deleteProgram(program);
@@ -395,11 +482,12 @@ function createShaderSky(canvas, initial = {}) {
     gl.bufferData(
       gl.ARRAY_BUFFER,
       new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW
+      gl.STATIC_DRAW,
     );
     const loc = gl.getAttribLocation(program, "a_position");
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
     noiseTex = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, noiseTex);
@@ -412,13 +500,14 @@ function createShaderSky(canvas, initial = {}) {
       0,
       gl.RGBA,
       gl.UNSIGNED_BYTE,
-      noiseTexels()
+      noiseTexels(),
     );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     gl.uniform1i(gl.getUniformLocation(program, "u_noise"), 0);
+
     uResolution = gl.getUniformLocation(program, "u_resolution");
     uTime = gl.getUniformLocation(program, "u_time");
     uSpeed = gl.getUniformLocation(program, "u_speed");
@@ -436,18 +525,26 @@ function createShaderSky(canvas, initial = {}) {
     uMouse = gl.getUniformLocation(program, "u_mouse");
     uFlash = gl.getUniformLocation(program, "u_flash");
     uFlashPos = gl.getUniformLocation(program, "u_flashPos");
+    uniformsDirty = true;
     return true;
   };
+
   if (!initGl()) return null;
+  recomputePalette();
+
   let raf = 0;
   let destroyed = false;
   let lost = false;
   let onScreen = true;
+  let transitionPaused = false;
+  let hasDrawnFirstFrame = false;
+  let forceDraw = true;
   let last = 0;
   let clock = 0;
+
   const strike = { at: 0, next: 0, x: 0, y: 0 };
-  const pulse = (s) => s < 0 ? 0 : Math.exp(-s * 14);
-  const flashAt = (now) => {
+  const pulse = (s: number) => (s < 0 ? 0 : Math.exp(-s * 14));
+  const flashAt = (now: number) => {
     if (!options.lightning || reduce) {
       strike.next = 0;
       return 0;
@@ -463,43 +560,90 @@ function createShaderSky(canvas, initial = {}) {
     const s = (now - strike.at) / 1e3;
     return Math.min(1, pulse(s) + 0.65 * pulse(s - 0.16));
   };
-  const shown = () => onScreen && document.visibilityState !== "hidden";
+
+  const shown = () =>
+    onScreen && document.visibilityState !== "hidden" && !transitionPaused;
   const moving = () => shown() && !reduce && !options.paused;
-  const mobileMedia = window.matchMedia("(max-width: 800px) and (pointer: coarse)");
-  function wake() {
-    if (raf || destroyed || lost) return;
-    last = performance.now();
-    raf = requestAnimationFrame(tick);
-  }
+
   let pixelScale = 1;
-  /* Adaptive quality: if real draw times blow the 30fps budget on a weak
-     GPU, shrink the backing store (the clouds are soft by design, so this
-     is barely visible) instead of grinding. Multiplier only ever steps
-     down, to a floor, and resets on resize/orientation changes. */
+  /* Adaptive quality enabled on ALL devices: if sustained draw intervals blow
+     the frame budget on a weak GPU, shrink the backing store smoothly via
+     bilinear upscaling instead of stalling animations or scrolling. */
   let adaptiveScale = 1;
   let frameEma: number | null = null;
   let lastDrawAt: number | null = null;
   let drawsSinceAdapt = 0;
+
+  const haltRaf = () => {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    lastDrawAt = null;
+  };
+
+  const uploadStaticUniforms = () => {
+    const glassPx = Math.max(2, options.glassSize ?? 7) * pixelScale;
+    gl.uniform2f(uResolution, canvas.width, canvas.height);
+    gl.uniform1f(
+      uSpeed,
+      reduce || options.paused || transitionPaused ? 0 : (options.speed ?? 0.1),
+    );
+    gl.uniform1f(uCoverage, Math.min(1, Math.max(0, options.coverage ?? 0.5)));
+    gl.uniform1f(uIntensity, Math.min(1, Math.max(0, options.intensity ?? 0.9)));
+    gl.uniform1f(uAmount, Math.min(1, Math.max(0, options.amount ?? 0.5)));
+    gl.uniform1f(uScale, Math.min(1, Math.max(0, options.scale ?? 0.4)));
+    gl.uniform1f(uVariation, Math.min(1, Math.max(0, options.variation ?? 0.7)));
+    gl.uniform1f(uGlass, options.glass ? 1 : 0);
+    gl.uniform1f(uGlassSize, glassPx);
+    gl.uniform3f(uC1, cachedPalette[0][0], cachedPalette[0][1], cachedPalette[0][2]);
+    gl.uniform3f(uC2, cachedPalette[1][0], cachedPalette[1][1], cachedPalette[1][2]);
+    gl.uniform3f(uC3, cachedPalette[2][0], cachedPalette[2][1], cachedPalette[2][2]);
+    gl.uniform3f(uC4, cachedPalette[3][0], cachedPalette[3][1], cachedPalette[3][2]);
+    if (!options.interactive) {
+      gl.uniform2f(uMouse, 0.5, 0.5);
+    }
+    if (!options.lightning) {
+      gl.uniform1f(uFlash, 0);
+      gl.uniform2f(uFlashPos, 0, 0);
+    }
+  };
+
+  function wake(force = false) {
+    if (destroyed || lost || !shown()) return;
+    if (force || !hasDrawnFirstFrame) forceDraw = true;
+    if (raf) return;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
   const resize = () => {
     const parent = canvas.parentElement;
     if (!parent) return false;
     const w = parent.clientWidth;
     const h = parent.clientHeight;
     if (w <= 0 || h <= 0) return false;
-    // Clouds are soft by design: fewer pixels keep touch devices responsive.
-    const dpr = Math.min(window.devicePixelRatio || 1, mobileMedia.matches ? 0.75 : 2) * adaptiveScale;
-    pixelScale = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h)));
+    const isMobile = mobileMedia.matches;
+    const maxPixels = isMobile ? MAX_PIXELS_MOBILE : MAX_PIXELS_DESKTOP;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 0.75 : 1.5);
+    pixelScale =
+      Math.min(baseDpr, Math.sqrt(maxPixels / (w * h))) * adaptiveScale;
     const width = Math.max(1, Math.floor(w * pixelScale));
     const height = Math.max(1, Math.floor(h * pixelScale));
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
-    wake();
-    if (width === canvas.width && height === canvas.height) return false;
+    if (width === canvas.width && height === canvas.height) {
+      wake();
+      return false;
+    }
     canvas.width = width;
     canvas.height = height;
     if (!lost) gl.viewport(0, 0, canvas.width, canvas.height);
+    uniformsDirty = true;
+    wake(true);
     return true;
   };
+
   const onMobileChange = () => {
     adaptiveScale = 1;
     frameEma = null;
@@ -508,27 +652,54 @@ function createShaderSky(canvas, initial = {}) {
     resize();
   };
   mobileMedia.addEventListener("change", onMobileChange);
+
   const mqReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   const onReduce = () => {
     reduce = mqReduce.matches;
-    wake();
+    uniformsDirty = true;
+    if (reduce) {
+      haltRaf();
+      if (shown()) wake(true);
+    } else {
+      wake(true);
+    }
   };
   mqReduce.addEventListener("change", onReduce);
+
+  /* Theme watchers: ONLY attach when options.theme === "auto". */
+  let mo: MutationObserver | null = null;
+  let mqDark: MediaQueryList | null = null;
   const syncTheme = () => {
     const next = resolveDark(options.theme ?? "auto");
     if (next === dark) return;
     dark = next;
+    recomputePalette();
+    uniformsDirty = true;
     options.onThemeChange?.(dark);
-    wake();
+    wake(true);
   };
-  const mo = new MutationObserver(syncTheme);
-  mo.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["class", "data-theme", "style"]
-  });
-  const mqDark = window.matchMedia("(prefers-color-scheme: dark)");
-  mqDark.addEventListener("change", syncTheme);
-  const onMove = (e) => {
+  const syncThemeWatchers = () => {
+    const needAuto = (options.theme ?? "auto") === "auto";
+    if (needAuto && !mo) {
+      mo = new MutationObserver(syncTheme);
+      mo.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class", "data-theme", "style"],
+      });
+      mqDark = window.matchMedia("(prefers-color-scheme: dark)");
+      mqDark.addEventListener("change", syncTheme);
+    } else if (!needAuto && mo) {
+      mo.disconnect();
+      mo = null;
+      mqDark?.removeEventListener("change", syncTheme);
+      mqDark = null;
+    }
+  };
+  syncThemeWatchers();
+
+  /* Interactive pointer listener: ONLY attach when options.interactive === true. */
+  let pointerAttached = false;
+  const onMove = (e: PointerEvent) => {
     if (!options.interactive) return;
     const parent = canvas.parentElement;
     if (!parent) return;
@@ -538,70 +709,98 @@ function createShaderSky(canvas, initial = {}) {
     targetMouse.y = 1 - (e.clientY - rect.top) / rect.height;
     if (shown()) wake();
   };
-  window.addEventListener("pointermove", onMove, { passive: true });
-  const tick = (now) => {
+  const syncPointerListener = () => {
+    const needPointer = Boolean(options.interactive);
+    if (needPointer && !pointerAttached) {
+      window.addEventListener("pointermove", onMove, { passive: true });
+      pointerAttached = true;
+    } else if (!needPointer && pointerAttached) {
+      window.removeEventListener("pointermove", onMove);
+      pointerAttached = false;
+    }
+  };
+  syncPointerListener();
+
+  /* Pause WebGL during full-screen route transitions so animations get 100% GPU headroom. */
+  const onTransitionStart = () => {
+    transitionPaused = true;
+    haltRaf();
+  };
+  const onTransitionEnd = () => {
+    transitionPaused = false;
+    uniformsDirty = true;
+    wake();
+  };
+  window.addEventListener("vt:start", onTransitionStart);
+  window.addEventListener("vt:end", onTransitionEnd);
+
+  const tick = (now: number) => {
     raf = 0;
-    if (destroyed || lost) return;
-    // The slow cloud movement remains smooth at 30fps and uses less GPU on phones.
-    if (moving() && mobileMedia.matches && now - last < 1000 / 30) {
+    if (destroyed || lost || !shown()) return;
+
+    /* Cap FPS on ALL devices: 30fps mobile/coarse, 36fps desktop.
+       Subtract 4ms headroom so 60Hz displays never oscillate 30 -> 20fps. */
+    const targetFps = mobileMedia.matches ? 30 : 36;
+    const frameBudget = 1000 / targetFps;
+    if (!forceDraw && moving() && now - last < frameBudget - 4) {
       raf = requestAnimationFrame(tick);
       return;
     }
+    forceDraw = false;
+
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1e3));
     last = now;
     const live = moving();
     if (live) clock += dt;
-    const time = clock;
-    const paletteSrc = options.colors ?? (dark ? DARK_COLORS : LIGHT_COLORS);
-    const palette = [0, 1, 2, 3].map(
-      (i) => hexToRgb(paletteSrc[i % paletteSrc.length] ?? LIGHT_COLORS[i])
-    );
-    mouse.x += (targetMouse.x - mouse.x) * 0.03;
-    mouse.y += (targetMouse.y - mouse.y) * 0.03;
-    const easing = options.interactive && Math.abs(targetMouse.x - mouse.x) + Math.abs(targetMouse.y - mouse.y) > 1e-3;
-    const glassPx = Math.max(2, options.glassSize ?? 7) * pixelScale;
-    gl.uniform2f(uResolution, canvas.width, canvas.height);
-    gl.uniform1f(uTime, time);
-    gl.uniform1f(uSpeed, reduce || options.paused ? 0 : options.speed ?? 0.1);
-    gl.uniform1f(uCoverage, Math.min(1, Math.max(0, options.coverage ?? 0.5)));
-    gl.uniform1f(uIntensity, Math.min(1, Math.max(0, options.intensity ?? 0.9)));
-    gl.uniform1f(uAmount, Math.min(1, Math.max(0, options.amount ?? 0.5)));
-    gl.uniform1f(uScale, Math.min(1, Math.max(0, options.scale ?? 0.4)));
-    gl.uniform1f(uVariation, Math.min(1, Math.max(0, options.variation ?? 0.7)));
-    gl.uniform1f(uGlass, options.glass ? 1 : 0);
-    gl.uniform1f(uGlassSize, glassPx);
-    gl.uniform3f(uC1, palette[0][0], palette[0][1], palette[0][2]);
-    gl.uniform3f(uC2, palette[1][0], palette[1][1], palette[1][2]);
-    gl.uniform3f(uC3, palette[2][0], palette[2][1], palette[2][2]);
-    gl.uniform3f(uC4, palette[3][0], palette[3][1], palette[3][2]);
-    gl.uniform2f(
-      uMouse,
-      options.interactive ? mouse.x : 0.5,
-      options.interactive ? mouse.y : 0.5
-    );
-    gl.uniform1f(uFlash, flashAt(clock * 1e3));
-    gl.uniform2f(uFlashPos, strike.x, strike.y);
+
+    if (uniformsDirty) {
+      uploadStaticUniforms();
+      uniformsDirty = false;
+    }
+
+    gl.uniform1f(uTime, clock);
+
+    let easing = false;
+    if (options.interactive) {
+      mouse.x += (targetMouse.x - mouse.x) * 0.03;
+      mouse.y += (targetMouse.y - mouse.y) * 0.03;
+      easing =
+        Math.abs(targetMouse.x - mouse.x) + Math.abs(targetMouse.y - mouse.y) >
+        1e-3;
+      gl.uniform2f(uMouse, mouse.x, mouse.y);
+    }
+
+    if (options.lightning) {
+      gl.uniform1f(uFlash, flashAt(clock * 1e3));
+      gl.uniform2f(uFlashPos, strike.x, strike.y);
+    }
+
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-    /* Measure the interval between actual draws instead: drawArrays()
-       returns immediately on most drivers (work queues to the GPU), so
-       wall-time around the call understates cost. With the 30fps mobile
-       throttle, healthy intervals sit near 33ms; sustained intervals
-       above ~50ms mean draws cannot keep up. */
+
+    if (!hasDrawnFirstFrame) {
+      hasDrawnFirstFrame = true;
+      options.onFirstFrame?.();
+    }
+
+    /* Adaptive resolution scaling across ALL devices: measure actual intervals
+       between draws (ignoring tab/offscreen gaps > 500ms). */
     const nowDraw = performance.now();
     if (lastDrawAt !== null) {
       const interval = nowDraw - lastDrawAt;
-      frameEma = frameEma === null ? interval : frameEma * 0.9 + interval * 0.1;
+      if (interval < 500) {
+        frameEma =
+          frameEma === null ? interval : frameEma * 0.9 + interval * 0.1;
+      }
     }
     lastDrawAt = nowDraw;
     drawsSinceAdapt++;
+    const adaptThreshold = mobileMedia.matches ? 55 : 52;
     if (
-      mobileMedia.matches &&
       drawsSinceAdapt >= 30 &&
       frameEma !== null &&
-      frameEma > 50 &&
+      frameEma > adaptThreshold &&
       adaptiveScale > 0.45
     ) {
-      /* Trade pixels for smoothness and re-measure from a clean slate. */
       adaptiveScale = Math.max(0.45, adaptiveScale * 0.75);
       frameEma = null;
       drawsSinceAdapt = 0;
@@ -609,61 +808,99 @@ function createShaderSky(canvas, initial = {}) {
     } else if (drawsSinceAdapt >= 30) {
       drawsSinceAdapt = 0;
     }
-    if (live || (easing && shown() && !options.paused)) raf = requestAnimationFrame(tick);
+
+    if (live || (easing && shown() && !options.paused)) {
+      raf = requestAnimationFrame(tick);
+    }
   };
+
   const redraw = () => {
-    if (destroyed || lost) return;
-    cancelAnimationFrame(raf);
-    raf = 0;
+    if (destroyed || lost || !shown()) return;
+    haltRaf();
+    forceDraw = true;
     last = performance.now();
     tick(last);
   };
+
   resize();
   const ro = new ResizeObserver(() => {
     if (resize()) redraw();
   });
   if (canvas.parentElement) ro.observe(canvas.parentElement);
-  onReduce();
+
+  reduce = mqReduce.matches;
+  uniformsDirty = true;
+
   const io = new IntersectionObserver(([entry]) => {
     onScreen = entry?.isIntersecting ?? true;
+    if (!onScreen) {
+      haltRaf();
+      return;
+    }
     wake();
   });
   io.observe(canvas);
-  const onVisibility = () => wake();
+
+  const onVisibility = () => {
+    if (document.visibilityState === "hidden") {
+      haltRaf();
+      return;
+    }
+    wake();
+  };
   document.addEventListener("visibilitychange", onVisibility);
-  const onLost = (e) => {
+
+  const onLost = (e: Event) => {
     e.preventDefault();
     lost = true;
-    cancelAnimationFrame(raf);
-    raf = 0;
+    haltRaf();
   };
   const onRestored = () => {
     if (destroyed || !initGl()) return;
     lost = false;
     gl.viewport(0, 0, canvas.width, canvas.height);
-    wake();
+    wake(true);
   };
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
-  wake();
+
+  wake(true);
+
   return {
     setOptions(next) {
+      const prevTheme = options.theme;
+      const prevColors = options.colors;
       options = { ...options, ...next };
-      syncTheme();
-      wake();
+      if (options.theme !== prevTheme) {
+        syncThemeWatchers();
+        dark = resolveDark(options.theme ?? "auto");
+        options.onThemeChange?.(dark);
+      }
+      if (options.colors !== prevColors || options.theme !== prevTheme) {
+        recomputePalette();
+      }
+      syncPointerListener();
+      uniformsDirty = true;
+      if (options.paused) {
+        haltRaf();
+        if (shown()) wake(true);
+      } else {
+        wake(true);
+      }
     },
     destroy() {
       destroyed = true;
-      cancelAnimationFrame(raf);
-      raf = 0;
+      haltRaf();
       ro.disconnect();
       io.disconnect();
-      mo.disconnect();
+      mo?.disconnect();
+      mqDark?.removeEventListener("change", syncTheme);
       document.removeEventListener("visibilitychange", onVisibility);
       mqReduce.removeEventListener("change", onReduce);
       mobileMedia.removeEventListener("change", onMobileChange);
-      mqDark.removeEventListener("change", syncTheme);
-      window.removeEventListener("pointermove", onMove);
+      if (pointerAttached) window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("vt:start", onTransitionStart);
+      window.removeEventListener("vt:end", onTransitionEnd);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       gl.deleteProgram(program);
@@ -675,16 +912,6 @@ function createShaderSky(canvas, initial = {}) {
       queueMicrotask(() => {
         if (!canvas.isConnected && !gl.isContextLost()) lose?.loseContext();
       });
-    }
+    },
   };
 }
-export {
-  DARK_COLORS,
-  DARK_FALLBACK,
-  LIGHT_COLORS,
-  LIGHT_FALLBACK,
-  createShaderSky,
-  isDarkTheme,
-  resolveDark,
-  skyFallback
-};

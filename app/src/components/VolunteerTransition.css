@@ -1,7 +1,8 @@
 /* Full-screen Volunteers route transition: five skewed poster panels wipe
-   across, a giant sticker word slams in with a star burst, the route swaps
-   underneath, then the panels peel away. Rendered once in App.tsx above
-   every route; driven by GSAP from VolunteerTransition.tsx. */
+   across using GPU-composited scaleX, a giant sticker word slams in with a
+   star burst, the route swaps underneath, then the panels peel away.
+   Rendered once in App.tsx above every route; driven by GSAP from
+   VolunteerTransition.tsx. */
 
 .vt-overlay {
   position: fixed;
@@ -10,6 +11,7 @@
   visibility: hidden;
   pointer-events: none;
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .vt-panels {
@@ -21,8 +23,10 @@
 
 .vt-panel {
   flex: 1 1 0;
-  clip-path: inset(0% 100% 0% 0%);
-  will-change: clip-path;
+  /* Slight horizontal overlap prevents 1px subpixel hairlines when skewed. */
+  margin-inline: -1px;
+  transform: scaleX(0);
+  transform-origin: left center;
 }
 
 .vt-stars {
@@ -40,7 +44,6 @@
   margin: -13px 0 0 -13px;
   opacity: 0;
   clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
-  will-change: transform, opacity;
 }
 
 .vt-wordwrap {
@@ -64,7 +67,6 @@
   text-shadow:
     0.045em 0.045em 0 var(--ink),
     0.09em 0.09em 0 rgb(33 24 45 / .35);
-  will-change: transform, opacity;
 }
 
 .vt-word-star {
@@ -82,6 +84,17 @@
   box-shadow: 4px 4px 0 var(--ink);
   font: italic 700 clamp(17px, 2.6vw, 24px)/1 var(--font-accent);
   color: var(--ink);
+}
+
+/* Promote transition layers to GPU ONLY while actively playing (saves 25
+   idle compositor layers across every route). */
+.vt-overlay.is-playing .vt-panel {
+  will-change: transform;
+}
+
+.vt-overlay.is-playing .vt-star,
+.vt-overlay.is-playing .vt-word,
+.vt-overlay.is-playing .vt-sub {
   will-change: transform, opacity;
 }
 

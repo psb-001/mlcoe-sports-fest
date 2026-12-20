@@ -63,20 +63,6 @@
   text-shadow: 0 2px 18px rgb(16 24 40 / .35);
 }
 .sf-middle-line em { font-style: italic; color: var(--canary); }
-.sf-signoff {
-  display: flex; justify-content: flex-end; align-items: baseline;
-  gap: 8px 24px; flex-wrap: wrap; margin-top: 6px; padding-top: 10px;
-}
-.sf-top {
-  display: inline-flex; align-items: center; min-height: 44px;
-  color: #fff; font-size: 12px; font-weight: 700; text-decoration: none;
-  text-shadow: 0 1px 8px rgb(16 24 40 / .35);
-}
-.sf-top:hover { color: var(--canary); text-decoration: underline; }
-.sf-italic {
-  margin: 0; font-family: var(--font-accent); font-style: italic; font-weight: 700;
-  font-size: clamp(20px, 2.4vw, 26px); color: var(--canary);
-}
 .sf-wordmark-wrap {
   height: .82em; overflow: hidden;
   font-size: min(15vw, 24svh, 230px);

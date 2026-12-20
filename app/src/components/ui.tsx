@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
-import { Check, Clock, Home, Lock, LogOut, Plus, ShieldCheck, Trophy, User, Users, X } from "lucide-react";
-import { useClerk } from "@clerk/react";
-import { tintOf } from "../data/mock";
+import { Link, NavLink } from "react-router-dom";
+import { Check, Clock, Home, Lock, LogOut, Plus, ShieldCheck, Trophy, User, Users } from "lucide-react";
+import type { TeamRelation } from "../api/types";
+import { useSignOut } from "../auth/session";
+import { tintOf } from "../data/sports";
 
 export function Avatar({ ini, bg, s = 38 }: { ini: string; bg?: string; s?: number }) {
   return (
@@ -73,13 +74,13 @@ export function StatusPill({ state, slotsLeft }: { state: TeamVisualState; slots
   if (state === "full")
     return (
       <span className="pill pill-full">
-        <Check size={13} strokeWidth={3} /> FULL
+        <Check size={13} strokeWidth={3} aria-hidden="true" /> FULL
       </span>
     );
   if (state === "sent")
     return (
       <span className="pill pill-sent">
-        <Clock size={13} strokeWidth={2.5} /> REQUEST SENT
+        <Clock size={13} strokeWidth={2.5} aria-hidden="true" /> REQUEST SENT
       </span>
     );
   if (state === "slots")
@@ -94,13 +95,19 @@ export function StatusPill({ state, slotsLeft }: { state: TeamVisualState; slots
 export function ProgressBar({ value, max }: { value: number; max: number }) {
   const pct = Math.min(100, Math.round((value / Math.max(1, max)) * 100));
   return (
-    <div className="progress" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
-      <div style={{ width: pct + "%" }} />
+    <div
+      className="progress"
+      role="progressbar"
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={max}
+    >
+      <div style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-/** Live team shape returned by the Convex teams queries (enriched). */
+/** Team shape rendered by TeamCard (matches EnrichedTeam from the Worker API, plus live previews). */
 export interface TeamCardData {
   _id: string;
   name: string;
@@ -116,7 +123,7 @@ export interface TeamCardData {
   slotsLeft: number;
   isFull: boolean;
   preview: { _id: string; initials: string }[];
-  myRelation: "captain" | "member" | "pending" | "declined" | "none";
+  myRelation: TeamRelation;
 }
 
 export function TeamCard({
@@ -182,20 +189,22 @@ export function TeamCard({
         <ProgressBar value={joined} max={team.squadSize} />
       </div>
       <div className="cardfoot">
-        <span className="hint">{state === "full" ? "Squad complete" : "Tap join - captain sees your phone"}</span>
+        <span className="hint">
+          {state === "full" ? "Squad complete" : "Tap join - captain sees your phone"}
+        </span>
         {team.myRelation === "captain" ? (
           <span className="sent-btn">★ Captain</span>
         ) : team.myRelation === "member" ? (
           <span className="sent-btn">
-            <Check size={14} strokeWidth={3} /> On the squad
+            <Check size={14} strokeWidth={3} aria-hidden="true" /> On the squad
           </span>
         ) : state === "full" ? (
           <span className="full-btn">
-            <Check size={14} strokeWidth={3} /> Team full
+            <Check size={14} strokeWidth={3} aria-hidden="true" /> Team full
           </span>
         ) : state === "sent" ? (
           <span className="sent-btn">
-            <Clock size={14} /> Request sent
+            <Clock size={14} aria-hidden="true" /> Request sent
           </span>
         ) : (
           <button
@@ -212,17 +221,27 @@ export function TeamCard({
   );
 }
 
-export function FieldLabel({ children }: { children: ReactNode }) {
-  return <span className="lbl">{children}</span>;
-}
-
 export function LockedField({ label, value }: { label: string; value: string }) {
   return (
     <div className="field">
       <span className="lbl">{label}</span>
       <div className="locked-box">
-        <span title={value} style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
-        <span title="Set by the organisers" style={{ display: "inline-flex", alignItems: "center", flex: "none", color: "var(--muted)" }}>
+        <span
+          title={value}
+          style={{
+            flex: "1 1 auto",
+            minWidth: 0,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {value}
+        </span>
+        <span
+          title="Set by the organisers"
+          style={{ display: "inline-flex", alignItems: "center", flex: "none", color: "var(--muted)" }}
+        >
           <Lock size={13} aria-hidden="true" />
         </span>
       </div>
@@ -250,26 +269,50 @@ export function SideNav({
   myTeamId?: string | null;
   pendingCount?: number;
 }) {
-  const navigate = useNavigate();
-  const { signOut } = useClerk();
+  const signOut = useSignOut();
+
   const item = (key: string, label: string, icon: ReactNode, badge?: string) => (
     <NavLink
       key={key}
-      to={key === "feed" ? "/app" : key === "my" ? (myTeamId ? `/app/team/${myTeamId}` : "/app") : key === "create" ? "/app/create" : "/app/profile"}
+      to={
+        key === "feed"
+          ? "/app"
+          : key === "my"
+            ? myTeamId
+              ? `/app/team/${myTeamId}`
+              : "/app"
+            : key === "create"
+              ? "/app/create"
+              : "/app/profile"
+      }
       end={key === "feed"}
       className={() => (active === key ? "navitem active" : "navitem")}
     >
-      <span className="nav-ic" aria-hidden="true">{icon}</span>
+      <span className="nav-ic" aria-hidden="true">
+        {icon}
+      </span>
       <span style={{ flex: 1 }}>{label}</span>
       {badge ? <span className="nav-badge">{badge}</span> : null}
     </NavLink>
   );
+
   return (
     <aside className="sidenav">
       <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
         <div className="brand-row">
-          <Link to="/" aria-label="Go to home"><img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} /></Link>
-          <span className="brand-name">MLCOE <em>Sports</em></span>
+          <Link to="/" aria-label="Go to home">
+            <img
+              src="/mes-logo-small.webp"
+              alt="Maharashtra Education Society emblem"
+              width={44}
+              height={44}
+              decoding="async"
+              style={{ height: 44, width: "auto", display: "block", flex: "none" }}
+            />
+          </Link>
+          <span className="brand-name">
+            MLCOE <em>Sports</em>
+          </span>
         </div>
         <nav className="navlist" aria-label="Student">
           {item("feed", "Teams in my branch", <Users size={17} />)}
@@ -277,7 +320,9 @@ export function SideNav({
           {item("create", "Create a Team", <Plus size={17} />)}
           {item("profile", "Profile", <User size={17} />)}
           <Link className="navitem nav-admin-locked" to="/admin">
-            <span className="nav-ic" aria-hidden="true"><ShieldCheck size={17} /></span>
+            <span className="nav-ic" aria-hidden="true">
+              <ShieldCheck size={17} />
+            </span>
             <span style={{ flex: 1 }}>Admin Portal</span>
             <small>organisers only</small>
           </Link>
@@ -297,35 +342,13 @@ export function SideNav({
         <button
           type="button"
           className="logout"
-          onClick={async () => {
-            await signOut();
-            navigate("/login");
-          }}
+          onClick={() => void signOut("/login")}
           style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
         >
-          <LogOut size={13} /> Log out →
+          <LogOut size={13} aria-hidden="true" /> Log out →
         </button>
       </div>
     </aside>
-  );
-}
-
-export function AppBarM({ title, backTo, ini = "?" }: { title: string; backTo?: string; ini?: string }) {
-  return (
-    <header className="appbar-m" style={{ background: "var(--blk)", height: 60, padding: "0 16px", alignItems: "center", justifyContent: "space-between" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        {backTo ? (
-          <Link to={backTo} aria-label="Go back" style={{ color: "var(--canary)", display: "inline-flex" }}>
-            <X size={0} className="lucide" style={{ display: "none" }} />
-            <span style={{ fontSize: 20, fontWeight: 800 }}>←</span>
-          </Link>
-        ) : (
-          <Link to="/" aria-label="Go to home"><img src="/mes-logo.webp" alt="Maharashtra Education Society emblem" style={{ height: 54, width: "auto", display: "block", flex: "none" }} /></Link>
-        )}
-        <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "#fff" }}>{title}</span>
-      </div>
-      <Avatar ini={ini} s={34} />
-    </header>
   );
 }
 
@@ -339,29 +362,31 @@ export function MobileTabBar({
   pendingCount?: number;
 }) {
   const tabs = [
-    { key: "feed", label: "Feed", to: "/app", icon: <Home size={18} /> },
-    { key: "my", label: "My Teams", to: myTeamId ? `/app/team/${myTeamId}` : "/app", icon: <User size={18} />, badge: pendingCount > 0 ? String(pendingCount) : undefined },
-    { key: "create", label: "Create", to: "/app/create", icon: <Plus size={18} /> },
-    { key: "profile", label: "Profile", to: "/app/profile", icon: <User size={18} /> },
+    { key: "feed", label: "Feed", to: "/app", icon: <Home size={18} aria-hidden="true" /> },
+    {
+      key: "my",
+      label: "My Teams",
+      to: myTeamId ? `/app/team/${myTeamId}` : "/app",
+      icon: <Trophy size={18} aria-hidden="true" />,
+      badge: pendingCount > 0 ? String(pendingCount) : undefined,
+    },
+    { key: "create", label: "Create", to: "/app/create", icon: <Plus size={18} aria-hidden="true" /> },
+    { key: "profile", label: "Profile", to: "/app/profile", icon: <User size={18} aria-hidden="true" /> },
   ];
   return (
     <nav className="tabbar" aria-label="Student mobile">
       {tabs.map((t) => (
-        <NavLink key={t.key} to={t.to} end={t.key === "feed"} className={() => (active === t.key ? "active" : undefined)}>
+        <NavLink
+          key={t.key}
+          to={t.to}
+          end={t.key === "feed"}
+          className={() => (active === t.key ? "active" : undefined)}
+        >
           {t.icon}
           <span>{t.label}</span>
           {t.badge ? <span className="tab-badge">{t.badge}</span> : null}
         </NavLink>
       ))}
     </nav>
-  );
-}
-
-export function InfoStrip({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="infostrip">
-      {icon}
-      <div>{children}</div>
-    </div>
   );
 }

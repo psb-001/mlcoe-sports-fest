@@ -92,7 +92,6 @@
   color: var(--ink);
   transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotate(var(--tilt, -1deg));
   transition: transform .28s cubic-bezier(.34, 1.56, .64, 1), box-shadow .28s ease;
-  will-change: transform;
 }
 /* powder-pastel identities, landing sport-card values */
 .vv-squad--sky  { --squad-tint: #bfe0ff; }
@@ -103,6 +102,10 @@
 .vv-squad-inner:hover, .vv-squad-inner.is-tilting {
   --tilt: 0deg;
   box-shadow: 12px 12px 0 var(--ink);
+  will-change: transform;
+}
+.vv-squad-inner.is-tilting {
+  transition: box-shadow .2s ease;
 }
 
 /* pastel art band with poster sunburst, landing .sport-art values */
@@ -282,8 +285,21 @@ img.vv-person-photo { display: block; }
 
 /* ---------- expanded volunteer list (below the Student card) ---------- */
 
-.vv-volunteers-panel { overflow: hidden; }
-.vv-volunteers-panel-inner { padding-top: 18px; }
+.vv-volunteers-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows .45s cubic-bezier(.22, 1, .36, 1), opacity .35s ease;
+}
+.vv-volunteers-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.vv-volunteers-panel-clip {
+  overflow: hidden;
+  min-height: 0;
+}
+.vv-volunteers-panel-inner { padding: 18px 10px 12px 2px; }
 .vv-vol-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -401,9 +417,11 @@ img.vv-vol-avatar { object-fit: cover; }
 
 @media (prefers-reduced-motion: no-preference) {
   .vv-squad-inner:hover .vv-squad-art::before,
-  .vv-squad-inner.is-tilting .vv-squad-art::before { animation: vvBurstSpin 16s linear infinite; }
+  .vv-squad-inner.is-tilting .vv-squad-art::before {
+    animation: vvBurstSpin 16s linear infinite;
+    will-change: transform;
+  }
 }
-.vv-squad-art::before { will-change: transform; }
 @keyframes vvBurstSpin { to { transform: rotate(360deg); } }
 
 /* ---------- responsive (landing sport-card breakpoints) ---------- */
@@ -431,5 +449,5 @@ img.vv-vol-avatar { object-fit: cover; }
 
 @media (prefers-reduced-motion: reduce) {
   .vv-squad-inner, .vv-squad-icon, .vv-corner-star, .vv-person, .vv-expand-hint svg,
-  .vv-vol-inner, .vv-vol-avatar, .vv-vol-phone { transition: none; }
+  .vv-volunteers-panel, .vv-vol-inner, .vv-vol-avatar, .vv-vol-phone { transition: none; }
 }

@@ -12,8 +12,6 @@ node_modules
 !.dev.vars.example
 .env*
 !.env.example
-clerk-id-map.json
-clerk-link.sql
 .wrangler
 dist
 dist-ssr

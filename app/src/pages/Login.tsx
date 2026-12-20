@@ -1,80 +1,151 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, GraduationCap, ShieldCheck } from "lucide-react";
-import gsap from "gsap";
-import { useAuth, useClerk, useSignIn } from "@clerk/react";
-import { useMe } from "../auth/session";
-import { useClerkConfigured } from "../auth/clerkConfig";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { GraduationCap, ShieldCheck } from "lucide-react";
+import { authClient } from "../auth/client";
+import { signOutGlobal, useMe } from "../auth/session";
+import { ApiError, apiErrorMessage, apiGet } from "../api/client";
+import { queryClient, queryKeys } from "../api/queryClient";
+import type { MeProfile } from "../api/types";
+import { loginSchema, type LoginFormValues } from "../lib/schemas";
+import { gsap } from "../lib/motion";
+import { PasswordField } from "../components/PasswordField";
 import ShaderSkyCanvas from "../sky/ShaderSkyCanvas";
+import "../styles/app.css";
 import "./Login.css";
 
-// Clerk v6 future API: methods resolve { error } where error is a ClerkError
-// (@clerk/shared clerkError.d.mts: .code/.longMessage). FAPI failures arrive
-// as ClerkAPIResponseError (clerkApiResponseError.js): its own .code is the
-// generic "api_response_error" and the real code lives in .errors[0].code
-// (ClerkAPIError). Runtime errors (offline, reverification, ...) carry their
-// real code on .code directly. Read both — .errors first, then .code.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function clerkErrorCode(e: unknown): string | undefined {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const anyErr = e as any;
-  const fromList = anyErr?.errors?.[0]?.code as string | undefined;
-  if (fromList) return fromList;
-  const direct = anyErr?.code as string | undefined;
-  return direct && direct !== "api_response_error" ? direct : undefined;
-}
+type LoginRole = "student" | "admin";
 
-/** User-facing Clerk message (longMessage is designed for display; .message
- *  on ClerkError embeds code/docs suffixes and must not be shown raw). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function clerkErrorMessage(e: unknown): string | undefined {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const anyErr = e as any;
-  return (anyErr?.errors?.[0]?.longMessage ?? anyErr?.longMessage) as string | undefined;
-}
+const REMEMBER_PRN_KEY = "mlcoe-remembered-prn";
+const REMEMBER_ADMIN_KEY = "mlcoe-remembered-admin";
 
-/**
- * Poll the sign-in `status` getter until it reaches `want` (bounded).
- * The installed @clerk/react StateProxy exposes `status` as a live getter
- * delegating to the current future resource, and gateMethod binds methods
- * to the live target — so a closure read after `await` normally works. But
- * once clerk-js is loaded the signal snapshot may be replaced wholesale and
- * React may not have re-rendered yet when the await continuation runs; the
- * latest-ref the caller passes in plus this brief poll covers both cases.
- */
-async function waitForStatus<T extends string>(read: () => T, want: T): Promise<T> {
-  let status = read();
-  for (let i = 0; i < 12 && status !== want; i++) {
-    await new Promise((r) => setTimeout(r, 50));
-    status = read();
+function readStorage(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
   }
-  return status;
 }
 
-function LoginWithClerk() {
+function writeStorage(key: string, value: string, persist: boolean): void {
+  try {
+    if (persist && value) {
+      localStorage.setItem(key, value);
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    /* storage blocked — remembering is a nicety, never block login */
+  }
+}
+
+/** Guard against open redirects on `?next=`; only allow `/app` subpaths. */
+function safeNextPath(next: string | null): string {
+  if (next && /^\/app([/?#]|$)/.test(next) && !next.startsWith("//")) {
+    return next;
+  }
+  return "/app";
+}
+
+interface BetterAuthErrorShape {
+  code?: string;
+  message?: string;
+  status?: number;
+}
+
+function formatSignInError(err: BetterAuthErrorShape, role: LoginRole): string {
+  const code = err.code?.toUpperCase() ?? "";
+  const status = err.status;
+
+  if (status === 429 || code.includes("TOO_MANY") || code.includes("RATE")) {
+    return "Too many attempts. Wait a minute and try again.";
+  }
+
+  if (
+    status === 401 ||
+    code === "INVALID_USERNAME_OR_PASSWORD" ||
+    code === "INVALID_EMAIL_OR_PASSWORD" ||
+    code === "USER_NOT_FOUND" ||
+    code === "CREDENTIAL_ACCOUNT_NOT_FOUND"
+  ) {
+    return role === "admin"
+      ? "Wrong admin username or password."
+      : "Wrong PRN or password. Check with the organisers desk if this is your first login.";
+  }
+
+  if (code === "PASSWORD_TOO_SHORT") {
+    return "That password is too short.";
+  }
+
+  return apiErrorMessage(err);
+}
+
+export default function Login() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const root = useRef<HTMLDivElement>(null);
-  const [showPwd, setShowPwd] = useState(false);
-  const [remember, setRemember] = useState(true);
-  const [password, setPassword] = useState("");
-  const [pending, setPending] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  // Students log in with their PRN as the Clerk username; admins with the
-  // organiser username provisioned in Clerk/D1.
-  const [prn, setPrn] = useState(() => {
-    try { return localStorage.getItem("mlcoe-remembered-prn") ?? ""; } catch { return ""; }
-  });
-  const [adminUsername, setAdminUsername] = useState(() => {
-    try { return localStorage.getItem("mlcoe-remembered-admin") ?? ""; } catch { return ""; }
-  });
+  const identifierId = useId();
+  const hintId = `${identifierId}-hint`;
+  const identifierErrorId = `${identifierId}-error`;
 
   /* One login page, two doors: students (participate) and admins (organisers).
      Role lives in the URL (?role=admin) so deep links from the landing
-     footer / student sidebar land on the right door - and survive refresh.
+     footer / student sidebar land on the right door — and survive refresh.
      The door is enforced after sign-in against the profile's real role. */
-  const role: "student" | "admin" = searchParams.get("role") === "admin" ? "admin" : "student";
-  const pickRole = (next: "student" | "admin") => {
+  const role: LoginRole = searchParams.get("role") === "admin" ? "admin" : "student";
+
+  const [drafts, setDrafts] = useState<Record<LoginRole, string>>(() => ({
+    student: readStorage(REMEMBER_PRN_KEY),
+    admin: readStorage(REMEMBER_ADMIN_KEY),
+  }));
+
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const staleCleanupRef = useRef(false);
+
+  const {
+    data: session,
+    isPending: sessionPending,
+    refetch: refetchSession,
+  } = authClient.useSession();
+  const me = useMe(!isAuthenticating && !authError);
+
+  const {
+    control,
+    register,
+    handleSubmit,
+    getValues,
+    setValue,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      identifier: drafts[role],
+      password: "",
+      remember: true,
+    },
+  });
+
+  const remember = useWatch({ control, name: "remember" });
+
+  // Keep identifier synced when URL `?role=` changes (tab click or browser history).
+  const prevRoleRef = useRef<LoginRole>(role);
+  useEffect(() => {
+    if (prevRoleRef.current !== role) {
+      const prevRole = prevRoleRef.current;
+      const currentVal = getValues("identifier");
+      prevRoleRef.current = role;
+      setDrafts((prev) => ({ ...prev, [prevRole]: currentVal }));
+      setValue("identifier", drafts[role], { shouldValidate: false });
+      clearErrors();
+      setAuthError(null);
+    }
+  }, [role, drafts, getValues, setValue, clearErrors]);
+
+  const pickRole = (next: LoginRole) => {
+    if (next === role) return;
     const params = new URLSearchParams(searchParams);
     if (next === "admin") params.set("role", "admin");
     else params.delete("role");
@@ -82,161 +153,142 @@ function LoginWithClerk() {
     setAuthError(null);
   };
 
-  const { signIn } = useSignIn();
-  const { signOut } = useClerk();
-  const { isSignedIn, isLoaded: clerkLoaded } = useAuth();
-  const me = useMe();
-  // Latest signal snapshots, refreshed every render, so post-await status
-  // reads don't depend on the render-time closure object identity.
-  const signInRef = useRef(signIn);
-  signInRef.current = signIn;
-  const freshSignInRef = useRef(false);
-  const handledRef = useRef(false);
-
+  // Already signed in on mount: silently redirect to the user's real portal.
   useEffect(() => {
-    if (!isSignedIn || me === undefined || handledRef.current) return;
-
-    const kickOut = async (message: string) => {
-      handledRef.current = true;
-      setAuthError(message);
-      freshSignInRef.current = false;
-      try { await signOut(); } catch { /* already signed out */ }
-      handledRef.current = false;
-    };
+    if (isAuthenticating || authError) return;
+    if (sessionPending || !session?.user) return;
+    if (me === undefined) return;
 
     if (me === null) {
-      // Signed in to Clerk but no seeded D1 student row for this username
-      // (/api/me 404 — see useMe). Kick out even for a stale session: leaving
-      // the form up would dead-end on a "session_exists" error when the user
-      // submits again. handledRef keeps this to once per mount.
-      void kickOut(
-        role === "admin"
-          ? "This admin username is not registered for the fest. Please contact the organisers desk."
-          : "This PRN is not registered for the fest. Please contact the organisers desk.",
-      );
+      // Stale Better Auth session with no registered student row — clear it cleanly.
+      if (!staleCleanupRef.current) {
+        staleCleanupRef.current = true;
+        setAuthError(
+          role === "admin"
+            ? "This admin username is not registered for the fest. Please contact the organisers desk."
+            : "This PRN is not registered for the fest. Please contact the organisers desk.",
+        );
+        void signOutGlobal().finally(() => {
+          staleCleanupRef.current = false;
+        });
+      }
       return;
     }
 
-    if (freshSignInRef.current) {
-      if (role === "admin" && me.role !== "admin") {
-        void kickOut("This is not an organiser admin account. Use the Student tab to continue.");
-        return;
-      }
-      if (role === "student" && me.role === "admin") {
-        void kickOut("This is an organiser admin account. Use the Admin tab to continue.");
-        return;
-      }
-    }
-
-    handledRef.current = true;
     if (me.role === "admin") {
       navigate("/admin", { replace: true });
       return;
     }
-    const next = searchParams.get("next");
-    navigate(next && /^\/app([/?]|$)/.test(next) ? next : "/app", { replace: true });
-  }, [isSignedIn, me, role, searchParams, navigate, signOut]);
+    navigate(safeNextPath(searchParams.get("next")), { replace: true });
+  }, [isAuthenticating, authError, session, sessionPending, me, role, searchParams, navigate]);
 
+  // Sticker-poster entrance animation (honours prefers-reduced-motion).
   useEffect(() => {
     const ctx = gsap.context(() => {
       const media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
         const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-        tl.from(".login-sky-mid > *", { y: 30, opacity: 0, stagger: .1, duration: .65 })
-          .from(".login-team-art", { y: 46, scale: .85, opacity: 0, duration: .75, ease: "back.out(1.6)" }, "-=.45")
-          
-          .from(".login-back", { opacity: 0, x: 14, duration: .45 }, "-=.55")
-          .from(".login-card", { y: 28, opacity: 0, rotation: 1.5, duration: .7, ease: "back.out(1.4)" });
+        tl.from(".login-sky-mid > *", { y: 30, opacity: 0, stagger: 0.1, duration: 0.65 })
+          .from(
+            ".login-team-art",
+            { y: 46, scale: 0.85, opacity: 0, duration: 0.75, ease: "back.out(1.6)" },
+            "-=.45",
+          )
+          .from(".login-back", { opacity: 0, x: 14, duration: 0.45 }, "-=.55")
+          .from(".login-card", { y: 28, opacity: 0, rotation: 1.5, duration: 0.7, ease: "back.out(1.4)" });
       });
       return () => media.revert();
     }, root);
     return () => ctx.revert();
   }, []);
 
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: LoginFormValues) => {
     setAuthError(null);
-    if (!clerkLoaded) return;
-    // Student username = PRN (spaces/hyphens stripped).
-    const rawIdentifier = role === "admin" ? adminUsername : prn;
-    const identifier =
-      role === "admin" || rawIdentifier.includes("@")
-        ? rawIdentifier.trim().toLowerCase()
-        : rawIdentifier.trim().replace(/[\s-]/g, "").toUpperCase();
-    try {
-      const rememberKey = role === "admin" ? "mlcoe-remembered-admin" : "mlcoe-remembered-prn";
-      if (remember && identifier) localStorage.setItem(rememberKey, identifier);
-      else localStorage.removeItem(rememberKey);
-    } catch { /* storage blocked - remembering is a nicety, never block login */ }
+    setIsAuthenticating(true);
 
-    setPending(true);
+    const raw = values.identifier.trim();
+    const isEmail = raw.includes("@");
+    const rememberKey = role === "admin" ? REMEMBER_ADMIN_KEY : REMEMBER_PRN_KEY;
+    const rememberedValue =
+      role === "admin" || isEmail ? raw.toLowerCase() : raw.replace(/[\s-]/g, "").toUpperCase();
+    writeStorage(rememberKey, rememberedValue, values.remember);
+    setDrafts((prev) => ({ ...prev, [role]: values.remember ? rememberedValue : "" }));
+
     try {
-      // @clerk/react v6 future API: methods resolve with { error } instead of
-      // throwing; finalize() activates the new session once status=complete.
-      const { error } = await signIn.password({ identifier, password });
-      if (!error) {
-        const status = await waitForStatus(() => signInRef.current.status, "complete");
-        if (status === "complete") {
-          const fin = await signInRef.current.finalize();
-          if (!fin.error) {
-            freshSignInRef.current = true;
-            return; // the effect above checks the role door and navigates
-          }
-          setAuthError(clerkErrorMessage(fin.error) ?? "Login finished but the session couldn't be started. Please try again.");
-          return;
-        }
-        if (signInRef.current.existingSession) {
-          setAuthError("You are already signed in on this device. Refresh the page to continue.");
-          return;
-        }
-        // Password accepted but the flow is not done (SignInStatus in
-        // signInCommon.d.mts). Retrying the same form can never satisfy
-        // these — say so instead of asking the user to loop.
-        setAuthError(
-          status === "needs_second_factor" || status === "needs_client_trust"
-            ? "This account needs an extra verification step that this page can't do. Please ask the organisers desk."
-            : status === "needs_new_password"
-              ? "Sign-in is asking you to reset your password first. Please ask the organisers desk."
-              : status === "needs_protect_check"
-                ? "A security check couldn't be completed. Please try again."
-                : "Login needs another step. Please try again, or ask the organisers desk.",
-        );
+      const signInRes = isEmail
+        ? await authClient.signIn.email({
+            email: raw.toLowerCase(),
+            password: values.password,
+            rememberMe: values.remember,
+          })
+        : await authClient.signIn.username({
+            username:
+              role === "admin"
+                ? raw.toLowerCase()
+                : raw.replace(/[\s-]/g, "").toLowerCase(),
+            password: values.password,
+            rememberMe: values.remember,
+          });
+
+      if (signInRes.error) {
+        setAuthError(formatSignInError(signInRes.error, role));
         return;
       }
-      const code = clerkErrorCode(error);
-      if (code === "form_identifier_not_found") {
-        // SECURITY (reviewer F): there is deliberately NO sign-up fallback
-        // here. Accounts are pre-provisioned server-side with the temporary
-        // password (Backend API, scripts/provision-clerk.mjs) before launch;
-        // public sign-up must stay disabled in the Clerk Dashboard. Creating
-        // the account here with a caller-chosen password would let anyone
-        // claim any seeded PRN — or the organiser username, whose value is
-        // literally the input placeholder below — and the Worker would link
-        // it on /api/me (worker resolveStudent matches by username alone).
-        setAuthError(
-          role === "admin"
-            ? "No account for that admin username yet — accounts are activated by the organisers; if you have a temporary password from the desk, ask them to activate your account."
-            : "No account for that PRN yet — accounts are activated by the organisers; if you have a temporary password from the desk, ask them to activate your account.",
-        );
+
+      // Fetch authoritative fest profile from the Worker API right away.
+      let profile: MeProfile;
+      try {
+        profile = await apiGet<MeProfile>("/api/me");
+      } catch (err) {
+        await signOutGlobal();
+        await refetchSession();
+        if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
+          setAuthError(
+            role === "admin"
+              ? "This admin username is not registered for the fest. Please contact the organisers desk."
+              : "This PRN is not registered for the fest. Please contact the organisers desk.",
+          );
+          return;
+        }
+        setAuthError(apiErrorMessage(err));
         return;
       }
-      if (code === "form_password_incorrect") {
-        setAuthError(role === "admin" ? "Incorrect admin username or password." : "Incorrect PRN or password.");
-      } else if (code === "form_password_length_too_short") {
-        setAuthError("That password is too short.");
-      } else if (code?.includes("too_many") || code?.includes("rate")) {
-        setAuthError("Too many attempts. Wait a minute and try again.");
-      } else if (code === "session_exists") {
-        setAuthError("You are already signed in on this device. Refresh the page to continue.");
+
+      // Enforce the two-door role check before entering the app.
+      if (role === "admin" && profile.role !== "admin") {
+        await signOutGlobal();
+        await refetchSession();
+        setAuthError("This is not an organiser admin account. Use the Student tab to continue.");
+        return;
+      }
+      if (role === "student" && profile.role === "admin") {
+        await signOutGlobal();
+        await refetchSession();
+        setAuthError("This is an organiser admin account. Use the Admin tab to continue.");
+        return;
+      }
+
+      // Seed TanStack Query cache & ensure Better Auth session atom is hydrated before navigation.
+      // If profile.mustChangePassword is true, StudentGuard / AdminGuard intercepts with <ForcePasswordChange />.
+      queryClient.setQueryData<MeProfile>(queryKeys.me, profile);
+      await refetchSession();
+
+      if (profile.role === "admin") {
+        navigate("/admin", { replace: true });
       } else {
-        setAuthError(clerkErrorMessage(error) ?? "Login failed. Please try again.");
+        navigate(safeNextPath(searchParams.get("next")), { replace: true });
       }
-    } catch {
-      setAuthError("Login failed. Please try again.");
+    } catch (err) {
+      setAuthError(apiErrorMessage(err));
     } finally {
-      setPending(false);
+      setIsAuthenticating(false);
     }
   };
+
+  const identifierDescribedBy =
+    [role === "student" ? hintId : null, errors.identifier ? identifierErrorId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   return (
     <div ref={root} className="login-page">
@@ -244,115 +296,149 @@ function LoginWithClerk() {
         <ShaderSkyCanvas />
         <div className="login-sky-mid">
           <h1 className="visually-hidden">Your team is waiting</h1>
-          <Link className="login-sky-crest-link" to="/" aria-label="MLCOE Sports Fest - back to hero"><img className="login-sky-crest" src="/mes-logo.webp" alt="Maharashtra Education Society emblem" /></Link>
-          <img className="login-sky-sticker" src="/your-team-sticker.webp" alt="Your team is waiting" />
+          <Link
+            className="login-sky-crest-link"
+            to="/"
+            aria-label="MLCOE Sports Fest - back to hero"
+          >
+            <img
+              className="login-sky-crest"
+              src="/mes-logo.webp"
+              alt="Maharashtra Education Society emblem"
+              width={512}
+              height={527}
+              decoding="async"
+            />
+          </Link>
+          <img
+            className="login-sky-sticker"
+            src="/your-team-sticker.webp"
+            alt="Your team is waiting"
+            width={1100}
+            height={550}
+            decoding="async"
+          />
         </div>
         <figure className="login-team-art" aria-hidden="true">
-          <img src="/sports/team-lineup.webp" alt="" />
+          <img
+            src="/sports/team-lineup.webp"
+            alt=""
+            width={1200}
+            height={800}
+            decoding="async"
+          />
         </figure>
       </section>
 
       <section className="login-form-col">
         <div className="login-stack">
-        <Link className="login-back" to="/">Back to fest <span aria-hidden="true">&uarr;</span></Link>
-        <div className="login-card">
-          <div className="login-role-toggle" role="group" aria-label="Login type">
-            <button type="button" aria-pressed={role === "student"} className="login-role-btn" onClick={() => pickRole("student")}>
-              <GraduationCap size={16} aria-hidden="true" /> Student
-            </button>
-            <button type="button" aria-pressed={role === "admin"} className="login-role-btn" onClick={() => pickRole("admin")}>
-              <ShieldCheck size={16} aria-hidden="true" /> Admin
-            </button>
-          </div>
-          <p className="login-eyebrow"><span aria-hidden="true">&#10022;</span> {role === "admin" ? "Admin login" : "Student login"}</p>
-          <h2>{role === "admin" ? <>Organisers&rsquo; <em>desk.</em></> : <>Welcome back, <em>champion.</em></>}</h2>
-          <form className="login-form" onSubmit={onSubmit}>
-            <label className="field">
-              <span className="lbl">{role === "admin" ? "Admin username" : "PRN Number"}</span>
-              <input
-                className="input"
-                type="text"
-                name="username"
-                required
-                placeholder={role === "admin" ? "fest.admin" : "Enter your PRN number"}
-                autoComplete="username"
-                inputMode={role === "admin" ? undefined : "numeric"}
-                value={role === "admin" ? adminUsername : prn}
-                onChange={(e) => (role === "admin" ? setAdminUsername(e.target.value) : setPrn(e.target.value))}
-              />
-              {role === "student" ? (
-                <span className="hint">First time? Log in with your PRN and the common temporary password from the organisers desk — you&rsquo;ll set your own right after.</span>
-              ) : null}
-            </label>
-            <label className="field">
-              <span className="lbl">Password</span>
-              <span className="login-pwd-wrap">
-                <input className="input login-pwd-input" type={showPwd ? "text" : "password"} name="password" required placeholder="••••••••••" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                <button
-                  type="button"
-                  className="login-pwd-toggle"
-                  onClick={() => setShowPwd(!showPwd)}
-                  aria-label={showPwd ? "Hide password" : "Show password"}
-                  aria-pressed={showPwd}
-                >
-                  {showPwd ? <Eye size={16} /> : <EyeOff size={16} />} {showPwd ? "Hide" : "Show"}
-                </button>
-              </span>
-            </label>
-            <div className="formrow-between">
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                  style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
-                />
-                <span className="cb">{remember ? "✓" : ""}</span>
-                Keep me signed in
-              </label>
-              <span className="login-forgot">
-                Forgot? <span className="link-accent">{role === "admin" ? "Ask a core organiser" : "Ask the organisers desk"}</span>
-              </span>
+          <Link className="login-back" to="/">
+            Back to fest <span aria-hidden="true">&uarr;</span>
+          </Link>
+          <div className="login-card">
+            <div className="login-role-toggle" role="group" aria-label="Login type">
+              <button
+                type="button"
+                aria-pressed={role === "student"}
+                className="login-role-btn"
+                onClick={() => pickRole("student")}
+              >
+                <GraduationCap size={16} aria-hidden="true" /> Student
+              </button>
+              <button
+                type="button"
+                aria-pressed={role === "admin"}
+                className="login-role-btn"
+                onClick={() => pickRole("admin")}
+              >
+                <ShieldCheck size={16} aria-hidden="true" /> Admin
+              </button>
             </div>
-            {authError ? (
-              <p role="alert" style={{ margin: 0, color: "var(--danger)", fontWeight: 700 }}>{authError}</p>
-            ) : null}
-            <button className="btn-p login-submit" type="submit" disabled={pending || !clerkLoaded}>
-              {pending ? "Logging in…" : "Log in"} <span aria-hidden="true">&rarr;</span>
-            </button>
-          </form>
-        </div>
+            <p className="login-eyebrow">
+              <span aria-hidden="true">&#10022;</span>{" "}
+              {role === "admin" ? "Admin login" : "Student login"}
+            </p>
+            <h2>
+              {role === "admin" ? (
+                <>
+                  Organisers&rsquo; <em>desk.</em>
+                </>
+              ) : (
+                <>
+                  Welcome back, <em>champion.</em>
+                </>
+              )}
+            </h2>
+            <form className="login-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+              <label className="field" htmlFor={identifierId}>
+                <span className="lbl">{role === "admin" ? "Admin username" : "PRN Number"}</span>
+                <input
+                  id={identifierId}
+                  className="input"
+                  type="text"
+                  placeholder={role === "admin" ? "fest.admin" : "Enter your PRN number"}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  aria-invalid={errors.identifier ? true : undefined}
+                  aria-describedby={identifierDescribedBy}
+                  {...register("identifier")}
+                />
+                {role === "student" ? (
+                  <span id={hintId} className="hint">
+                    First time? Log in with your PRN and the common temporary password from the
+                    organisers desk — you&rsquo;ll set your own right after.
+                  </span>
+                ) : null}
+                {errors.identifier?.message ? (
+                  <span id={identifierErrorId} role="alert" className="login-error">
+                    {errors.identifier.message}
+                  </span>
+                ) : null}
+              </label>
+
+              <PasswordField
+                variant="login"
+                label="Password"
+                placeholder="••••••••••"
+                autoComplete="current-password"
+                error={errors.password?.message}
+                {...register("password")}
+              />
+
+              <div className="formrow-between">
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    {...register("remember")}
+                    style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
+                  />
+                  <span className="cb" aria-hidden="true">
+                    {remember ? "✓" : ""}
+                  </span>
+                  Keep me signed in
+                </label>
+                <span className="login-forgot">
+                  Forgot?{" "}
+                  <span className="link-accent">
+                    {role === "admin" ? "Ask a core organiser" : "Ask the organisers desk"}
+                  </span>
+                </span>
+              </div>
+
+              {authError ? (
+                <p role="alert" className="login-error">
+                  {authError}
+                </p>
+              ) : null}
+
+              <button className="btn-p login-submit" type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Logging in…" : "Log in"} <span aria-hidden="true">&rarr;</span>
+              </button>
+            </form>
+          </div>
         </div>
       </section>
     </div>
   );
-}
-
-/** Login needs Clerk; until keys are pulled, show a notice — the rest of
- *  the public site (landing, live scores, gallery, volunteers) works. */
-export default function Login() {
-  const configured = useClerkConfigured();
-  if (!configured) {
-    return (
-      <div className="login-page" style={{ alignItems: "center", justifyContent: "center" }}>
-        <section className="login-form-col">
-          <div className="login-stack">
-            <Link className="login-back" to="/">Back to fest <span aria-hidden="true">&uarr;</span></Link>
-            <div className="login-card" role="status">
-              <p className="login-eyebrow"><span aria-hidden="true">&#10022;</span> Student login</p>
-              <h2>Login is not configured <em>yet.</em></h2>
-              <p style={{ color: "var(--muted)", lineHeight: 1.55, margin: "0 0 18px" }}>
-                Sign-in needs Clerk keys. An organiser needs to run{" "}
-                <code>npx -y clerk@latest auth login</code> then{" "}
-                <code>npx -y clerk@latest env pull</code> once, and restart the
-                dev server. Live scores and the rest of the site work in the meantime.
-              </p>
-              <Link className="btn-p login-submit" to="/">See live scores →</Link>
-            </div>
-          </div>
-        </section>
-      </div>
-    );
-  }
-  return <LoginWithClerk />;
 }

@@ -35,7 +35,18 @@
   font-family: var(--font-accent); font-style: italic; font-weight: 700; color: var(--flame);
 }
 .admin-fx-meta { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.admin-fx-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.admin-fx-btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.admin-fx-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+.admin-fx-confirm-label { font-size: 13.5px; font-weight: 700; color: var(--danger); margin-right: 4px; }
+.admin-field-error { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--danger); }
+.admin-fx-unconfigured {
+  padding: 20px 22px; color: var(--muted); font-weight: 600; line-height: 1.55;
+  border-style: dashed; border-color: var(--hair-strong);
+}
+.admin-fx-unconfigured code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em;
+  background: var(--soft); color: var(--ink); padding: 2px 7px; border-radius: 6px;
+}
 
 /* Mobile admin chrome - sidebar hidden ≤980px; appbar/nav shown instead.
    Base .appbar-m visibility comes from Dashboard.css (admin root is .shell). */

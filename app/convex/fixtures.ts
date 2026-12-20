@@ -34,11 +34,10 @@ type FixtureArgs = {
 };
 
 /**
- * Role comes ONLY from the top-level `role` claim of the Clerk "convex" JWT
- * template, which must be `"{{user.public_metadata.role}}"` (see the spec in
- * auth.config.ts). No metadata fallbacks: a nested/dotted claim shape could
- * only appear if the template mapped unsafe_metadata (user-editable), so
- * rejecting those shapes keeps writes fail-closed and the audit simple.
+ * Role comes ONLY from the top-level `role` claim of the Better Auth RS256 JWT
+ * (issued by `/api/auth/token` with `aud: "convex"`, verified via JWKS in
+ * auth.config.ts). No nested/metadata fallbacks: rejecting anything other than
+ * the top-level verified claim keeps writes fail-closed and the audit simple.
  * "admin" may manage fixtures; "scorer" may only update them (scores).
  */
 async function getIdentityRole(ctx: Ctx) {

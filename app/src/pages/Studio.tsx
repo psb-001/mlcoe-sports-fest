@@ -1,9 +1,28 @@
+import { Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
-import { Studio as SanityStudio } from 'sanity';
-import 'sanity/bundle.css';
-import sanityConfig from '../sanity/studioConfig';
 import { isSanityConfigured } from '../sanity/client';
 import './Studio.css';
+
+/* Truly lazy Sanity Studio chunk: `sanity`, `sanity/bundle.css`, and
+   `studioConfig` are ONLY fetched when `isSanityConfigured` is true and
+   an editor actually visits /studio. When Sanity is not connected, zero
+   Studio JS or CSS is ever downloaded. */
+const LazySanityStudio = lazy(async () => {
+  const [{ Studio: SanityStudio }, { default: sanityConfig }] = await Promise.all([
+    import('sanity'),
+    import('../sanity/studioConfig'),
+    import('sanity/bundle.css'),
+  ]);
+  return {
+    default: function EmbeddedSanityStudio() {
+      return (
+        <div className="studio-shell">
+          <SanityStudio config={sanityConfig} />
+        </div>
+      );
+    },
+  };
+});
 
 /* Content dashboard at /studio. Editors sign in with their Sanity
    account and manage Gallery photos + Volunteers — publishing there
@@ -41,8 +60,17 @@ export default function StudioPage() {
   }
 
   return (
-    <div className="studio-shell">
-      <SanityStudio config={sanityConfig} />
-    </div>
+    <Suspense
+      fallback={
+        <main className="studio-setup" role="status">
+          <div className="studio-setup-card">
+            <p className="studio-setup-kicker">✦ MLCOE Sports Fest dashboard</p>
+            <h1>Loading Sanity Studio…</h1>
+          </div>
+        </main>
+      }
+    >
+      <LazySanityStudio />
+    </Suspense>
   );
 }

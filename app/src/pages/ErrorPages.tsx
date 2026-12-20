@@ -1,21 +1,20 @@
-import { Component, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { signOutGlobal } from "../auth/session";
+import "../styles/app.css";
 import "./Dashboard.css";
 
 /**
  * Branded error pages: 400 / 401 / 403 / 404 / 500.
- * No Clerk hooks are used here (sign-out goes through window.Clerk when
- * present), so these pages are safe to mount with or without Clerk
- * configured — the public site always works, errors included.
+ * Safe to mount anywhere — sign-out delegates to `signOutGlobal()` inside
+ * a try/catch so an unreachable auth service never crashes an error page.
  */
 
 async function signOutEverywhere(): Promise<void> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const clerk = (window as any).Clerk as { signOut?: () => Promise<void> } | undefined;
-    await clerk?.signOut?.();
+    await signOutGlobal();
   } catch {
-    /* already signed out / Clerk absent — navigation proceeds anyway */
+    /* already signed out or auth endpoint unreachable — navigation proceeds anyway */
   }
 }
 
@@ -74,8 +73,12 @@ export function BadRequestPage() {
 export function UnauthorizedPage({ onSignOut }: { onSignOut?: () => Promise<void> } = {}) {
   const navigate = useNavigate();
   const backToLogin = async () => {
-    if (onSignOut) await onSignOut();
-    else await signOutEverywhere();
+    try {
+      if (onSignOut) await onSignOut();
+      else await signOutEverywhere();
+    } catch {
+      /* proceed to login even if sign-out fails */
+    }
     navigate("/login", { replace: true });
   };
   return (
@@ -101,8 +104,12 @@ export function ForbiddenPage({
 } = {}) {
   const navigate = useNavigate();
   const backToLogin = async () => {
-    if (onSignOut) await onSignOut();
-    else await signOutEverywhere();
+    try {
+      if (onSignOut) await onSignOut();
+      else await signOutEverywhere();
+    } catch {
+      /* proceed to login even if sign-out fails */
+    }
     navigate("/login", { replace: true });
   };
   return (
@@ -138,9 +145,11 @@ export function NotFoundPage() {
 export function ServerErrorPage({
   message,
   onRetry,
+  onNavigateHome,
 }: {
   message?: string;
   onRetry?: () => void;
+  onNavigateHome?: () => void;
 } = {}) {
   return (
     <ErrorShell
@@ -158,31 +167,65 @@ export function ServerErrorPage({
       >
         Try again
       </button>
-      <Link className="btn-o" to="/">Back to the fest site</Link>
+      <Link className="btn-o" to="/" onClick={onNavigateHome}>
+        Back to the fest site
+      </Link>
     </ErrorShell>
   );
 }
 
-/** React error boundary → branded 500 page instead of a blank white screen. */
-export class AppErrorBoundary extends Component<
-  { children: ReactNode },
-  { error: Error | null }
-> {
-  state: { error: Error | null } = { error: null };
+interface AppErrorBoundaryProps {
+  children: ReactNode;
+  resetKey?: string;
+}
 
-  static getDerivedStateFromError(error: Error) {
+interface AppErrorBoundaryState {
+  error: Error | null;
+}
+
+/** React error boundary -> branded 500 page instead of a blank white screen.
+ *  Resets automatically when `resetKey` changes (e.g. route navigation). */
+export class AppErrorBoundary extends Component<
+  AppErrorBoundaryProps,
+  AppErrorBoundaryState
+> {
+  state: AppErrorBoundaryState = { error: null };
+
+  static getDerivedStateFromError(error: Error): AppErrorBoundaryState {
     return { error };
   }
 
-  componentDidCatch(error: Error) {
+  componentDidCatch(error: Error, info: ErrorInfo) {
     // eslint-disable-next-line no-console
-    console.error("App rendered with an error:", error);
+    console.error("App rendered with an error:", error, info.componentStack);
   }
+
+  componentDidUpdate(prevProps: AppErrorBoundaryProps) {
+    if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
+      // oxlint-disable-next-line react/no-did-update-set-state -- Standard ErrorBoundary reset on route change
+      this.setState({ error: null });
+    }
+  }
+
+  private resetError = () => {
+    this.setState({ error: null });
+  };
 
   render() {
     if (this.state.error) {
-      return <ServerErrorPage message="The page crashed while loading. Reloading usually fixes it — your data is safe on the server." />;
+      return (
+        <ServerErrorPage
+          message="The page crashed while loading. Reloading usually fixes it — your data is safe on the server."
+          onNavigateHome={this.resetError}
+        />
+      );
     }
     return this.props.children;
   }
+}
+
+/** Route-aware wrapper so navigating away from a crashed page recovers cleanly. */
+export function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  return <AppErrorBoundary resetKey={location.pathname}>{children}</AppErrorBoundary>;
 }

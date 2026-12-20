@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, Crown, Flag, Phone, Sparkles, Users, type LucideIcon } from 'lucide-react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { gsap, ScrollTrigger, prefersReducedMotion, bindCachedPointerTilt } from '../lib/motion';
+import { useLenis } from '../lib/SmoothScrollProvider';
+import { queryKeys } from '../api/queryClient';
 import SiteFooter from '../components/SiteFooter';
 import { VOLUNTEER_REVEAL_KEY } from '../components/VolunteerTransition';
 import { fetchVolunteers, isSanityConfigured, type VolunteerData } from '../sanity/client';
 import './Gallery.css';
 import './Volunteers.css';
 
-gsap.registerPlugin(ScrollTrigger);
-
-type Person = { name: string; role: string; photo?: string };
+type Person = { id: string; name: string; role: string; photo?: string };
 type TeamGroup = {
   /* Sanity `volunteer.group` value this card lists. */
   key: 'principal' | 'coordinator' | 'student';
@@ -25,18 +25,26 @@ type TeamGroup = {
   volunteers?: boolean;
 };
 
-type Volunteer = { name: string; phone: string; role: string; tint: 'sand' | 'sky' | 'clay' | 'rose'; photo?: string };
+type Volunteer = {
+  id: string;
+  name: string;
+  phone: string;
+  role: string;
+  tint: 'sand' | 'sky' | 'clay' | 'rose';
+  photo?: string;
+};
 
-/* Fallback student list, shown only until Sanity is connected
-   (VITE_SANITY_PROJECT_ID — see SANITY.md). Once editors publish
-   volunteers at /studio, this sample data is replaced entirely. */
+/* Fallback student list, shown ONLY when Sanity is not connected
+   (VITE_SANITY_PROJECT_ID — see SANITY.md). Once Sanity is connected,
+   we show a subtle loading state until CMS data settles — never flashing
+   sample data. */
 const VOLUNTEERS: Volunteer[] = [
-  { name: 'Aarav Patil', phone: '+91 98220 41763', role: 'Ground crew', tint: 'sky' },
-  { name: 'Sneha Kulkarni', phone: '+91 90110 28457', role: 'Score desk', tint: 'sand' },
-  { name: 'Rohan Deshmukh', phone: '+91 97645 90312', role: 'Help desk', tint: 'clay' },
-  { name: 'Priya Sharma', phone: '+91 99231 67804', role: 'Logistics', tint: 'rose' },
-  { name: 'Aditya Joshi', phone: '+91 95527 34019', role: 'Ground crew', tint: 'sand' },
-  { name: 'Kunal Pawar', phone: '+91 96890 52174', role: 'First-aid desk', tint: 'sky' },
+  { id: 'sample-1', name: 'Aarav Patil', phone: '+91 98220 41763', role: 'Ground crew', tint: 'sky' },
+  { id: 'sample-2', name: 'Sneha Kulkarni', phone: '+91 90110 28457', role: 'Score desk', tint: 'sand' },
+  { id: 'sample-3', name: 'Rohan Deshmukh', phone: '+91 97645 90312', role: 'Help desk', tint: 'clay' },
+  { id: 'sample-4', name: 'Priya Sharma', phone: '+91 99231 67804', role: 'Logistics', tint: 'rose' },
+  { id: 'sample-5', name: 'Aditya Joshi', phone: '+91 95527 34019', role: 'Ground crew', tint: 'sand' },
+  { id: 'sample-6', name: 'Kunal Pawar', phone: '+91 96890 52174', role: 'First-aid desk', tint: 'sky' },
 ];
 
 /* Squad cards (name/photo/role per person) are filled from Sanity
@@ -58,58 +66,100 @@ export default function Volunteers() {
   const root = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [studentOpen, setStudentOpen] = useState(false);
-  /* Sanity volunteers (null = not connected yet → sample fallback list;
-     [] = connected but nothing published → honest empty states). */
-  const [cmsVolunteers, setCmsVolunteers] = useState<VolunteerData[] | null>(null);
+  const lenis = useLenis();
 
-  useEffect(() => {
-    if (!isSanityConfigured) return;
-    let cancelled = false;
-    fetchVolunteers().then((data) => {
-      if (!cancelled) setCmsVolunteers(data);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const {
+    data: cmsVolunteers,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.sanity.volunteers,
+    queryFn: ({ signal }) => fetchVolunteers(signal),
+    enabled: isSanityConfigured,
+    staleTime: 5 * 60_000,
+  });
 
-  const peopleFor = (group: TeamGroup['key']): Person[] =>
-    (cmsVolunteers ?? [])
-      .filter((v) => v.group === group)
-      .map((v) => ({
+  const loadingCms = isSanityConfigured && isLoading;
+
+  const groups: TeamGroup[] = useMemo(() => {
+    const resolved: VolunteerData[] = cmsVolunteers ?? [];
+    return GROUP_TEMPLATE.map((g) => ({
+      ...g,
+      people: resolved
+        .filter((v) => v.group === g.key)
+        .map((v) => ({
+          id: v.id,
+          name: v.name,
+          role: v.role || (g.key === 'principal' ? 'Principal' : g.key === 'coordinator' ? 'Sports coordinator' : ''),
+          photo: v.photo,
+        })),
+    }));
+  }, [cmsVolunteers]);
+
+  const studentVolunteers: Volunteer[] = useMemo(() => {
+    if (!isSanityConfigured) return VOLUNTEERS;
+    if (!cmsVolunteers) return [];
+    return cmsVolunteers
+      .filter((v) => v.group === 'student')
+      .map((v, i) => ({
+        id: v.id,
         name: v.name,
-        role: v.role || (group === 'principal' ? 'Principal' : group === 'coordinator' ? 'Sports coordinator' : ''),
+        phone: v.phone ?? '',
+        role: v.role,
+        tint: STUDENT_TINTS[i % STUDENT_TINTS.length],
         photo: v.photo,
       }));
+  }, [cmsVolunteers]);
 
-  const groups: TeamGroup[] = GROUP_TEMPLATE.map((g) => ({ ...g, people: peopleFor(g.key) }));
-
-  const studentVolunteers: Volunteer[] = cmsVolunteers
-    ? cmsVolunteers
-        .filter((v) => v.group === 'student')
-        .map((v, i) => ({ name: v.name, phone: v.phone ?? '', role: v.role, tint: STUDENT_TINTS[i % STUDENT_TINTS.length], photo: v.photo }))
-    : VOLUNTEERS;
-
-  /* Expand/collapse the volunteer list below the Student Volunteers card. */
   const toggleVolunteers = () => {
-    const panel = panelRef.current;
-    const next = !studentOpen;
-    setStudentOpen(next);
-    if (!panel) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      gsap.set(panel, { height: next ? 'auto' : 0, opacity: next ? 1 : 0 });
-      return;
-    }
-    if (next) {
-      gsap.fromTo(panel, { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: 0.55, ease: 'power3.inOut' });
-      const items = panel.querySelectorAll('.vv-vol-row');
-      if (items.length) {
-        gsap.fromTo(items, { y: 22, opacity: 0, scale: 0.95 }, { y: 0, opacity: 1, scale: 1, duration: 0.5, stagger: 0.07, delay: 0.15, ease: 'back.out(1.6)' });
-      }
-    } else {
-      gsap.to(panel, { height: 0, opacity: 0, duration: 0.4, ease: 'power3.inOut' });
-    }
+    setStudentOpen((open) => !open);
   };
+
+  /* Clean opacity/transform stagger for volunteer rows when opening the CSS
+     Grid accordion; reduced-motion immediately syncs ScrollTrigger + Lenis. */
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    if (prefersReducedMotion()) {
+      const raf = requestAnimationFrame(() => {
+        ScrollTrigger.refresh();
+        lenis?.resize();
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+    if (!studentOpen) return;
+    const items = panel.querySelectorAll<HTMLElement>('.vv-vol-row');
+    if (!items.length) return;
+    const tween = gsap.fromTo(
+      items,
+      { y: 18, opacity: 0, scale: 0.96 },
+      {
+        y: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.45,
+        stagger: 0.055,
+        delay: 0.1,
+        ease: 'back.out(1.5)',
+        clearProps: 'transform,opacity',
+      },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [studentOpen, loadingCms, studentVolunteers.length, lenis]);
+
+  /* Refresh ScrollTrigger & Lenis whenever CMS volunteer data resolves. */
+  const cmsCount = cmsVolunteers?.length ?? 0;
+  useEffect(() => {
+    if (loadingCms) return;
+    const raf = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+      lenis?.resize();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [loadingCms, isError, cmsCount, lenis]);
 
   /* Entrance: header pills drop in, kicker pops, heading rises, then squad
      cards reveal on scroll (same timings as the sport pages). When arrived
@@ -136,8 +186,11 @@ export default function Volunteers() {
 
         gsap.utils.toArray<HTMLElement>('.vv-reveal').forEach((el, i) => {
           gsap.from(el, {
-            y: 44, opacity: 0, rotation: i % 2 ? 2 : -2,
-            duration: 0.75, ease: 'back.out(1.3)',
+            y: 44,
+            opacity: 0,
+            rotation: i % 2 ? 2 : -2,
+            duration: 0.75,
+            ease: 'back.out(1.3)',
             scrollTrigger: { trigger: el, start: 'top 88%', once: true },
           });
         });
@@ -147,34 +200,27 @@ export default function Volunteers() {
     return () => ctx.revert();
   }, []);
 
-  /* Squad card pointer parallax (fine pointers only; writes CSS vars so it
-     never fights the GSAP reveal on the outer card). */
+  /* Squad card 3D pointer tilt via cached bounding rect helper (no per-frame
+     getBoundingClientRect forced reflows; toggles `.is-tilting` cleanly). */
   useEffect(() => {
-    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
-    if (!window.matchMedia('(pointer: fine)').matches) return;
+    if (prefersReducedMotion()) return;
     const inners = root.current?.querySelectorAll<HTMLElement>('.vv-squad-inner');
     if (!inners?.length) return;
     const cleanups: Array<() => void> = [];
     inners.forEach((inner) => {
-      const onMove = (e: PointerEvent) => {
-        const r = inner.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width;
-        const py = (e.clientY - r.top) / r.height;
-        inner.style.setProperty('--ry', `${((px - 0.5) * 6).toFixed(2)}deg`);
-        inner.style.setProperty('--rx', `${((0.5 - py) * 5).toFixed(2)}deg`);
-        inner.classList.add('is-tilting');
-      };
-      const onLeave = () => {
-        inner.style.setProperty('--rx', '0deg');
-        inner.style.setProperty('--ry', '0deg');
-        inner.classList.remove('is-tilting');
-      };
-      inner.addEventListener('pointermove', onMove);
-      inner.addEventListener('pointerleave', onLeave);
-      cleanups.push(() => {
-        inner.removeEventListener('pointermove', onMove);
-        inner.removeEventListener('pointerleave', onLeave);
-      });
+      cleanups.push(
+        bindCachedPointerTilt(
+          inner,
+          (nx, ny) => {
+            inner.style.setProperty('--ry', `${(nx * 6).toFixed(2)}deg`);
+            inner.style.setProperty('--rx', `${(-ny * 5).toFixed(2)}deg`);
+          },
+          () => {
+            inner.style.setProperty('--rx', '0deg');
+            inner.style.setProperty('--ry', '0deg');
+          },
+        ),
+      );
     });
     return () => cleanups.forEach((fn) => fn());
   }, []);
@@ -182,8 +228,14 @@ export default function Volunteers() {
   return (
     <div ref={root} className="gallery-page volunteers-page">
       <header className="gallery-header">
-        <Link to="/" className="gallery-home"><ArrowLeft size={16} aria-hidden="true" /> <span>MLCOE Sports</span></Link>
-        <nav className="gallery-nav" aria-label="Page navigation"><Link to="/#sports">Sports</Link><Link to="/gallery">Gallery</Link><Link to="/volunteers" aria-current="page">Volunteers</Link></nav>
+        <Link to="/" className="gallery-home">
+          <ArrowLeft size={16} aria-hidden="true" /> <span>MLCOE Sports</span>
+        </Link>
+        <nav className="gallery-nav" aria-label="Page navigation">
+          <Link to="/#sports">Sports</Link>
+          <Link to="/gallery">Gallery</Link>
+          <Link to="/volunteers" aria-current="page">Volunteers</Link>
+        </nav>
       </header>
 
       <main className="gallery-content volunteers-content">
@@ -205,14 +257,48 @@ export default function Volunteers() {
         <section className="vv-squads" aria-label="Volunteer groups">
           {groups.map((group, i) => {
             const Icon = group.icon;
-            const listContent = group.people.length ? (
+            const listContent = loadingCms ? (
+              <div className="vv-empty" role="status">
+                <span className="vv-empty-icon" aria-hidden="true"><Sparkles size={21} strokeWidth={1.8} /></span>
+                <div>
+                  <strong>Loading crew…</strong>
+                  <p>Fetching published names and roles for this squad.</p>
+                </div>
+              </div>
+            ) : isSanityConfigured && isError ? (
+              <div className="vv-empty" role="alert">
+                <span className="vv-empty-icon" aria-hidden="true"><Sparkles size={21} strokeWidth={1.8} /></span>
+                <div>
+                  <strong>Couldn&rsquo;t load this squad</strong>
+                  <p>Check your connection and try again.</p>
+                  <button
+                    type="button"
+                    className="gallery-retry"
+                    style={{ marginTop: 10 }}
+                    onClick={() => void refetch()}
+                  >
+                    Try again
+                  </button>
+                </div>
+              </div>
+            ) : group.people.length ? (
               <ul className="vv-people">
                 {group.people.map((person) => (
-                  <li className="vv-person" key={`${person.name}-${person.role}`}>
+                  <li className="vv-person" key={person.id}>
                     {person.photo ? (
-                      <img className="vv-person-photo" src={person.photo} alt="" loading="lazy" decoding="async" />
+                      <img
+                        className="vv-person-photo"
+                        src={person.photo}
+                        width={80}
+                        height={80}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
                     ) : (
-                      <span className="vv-person-photo vv-person-initials" aria-hidden="true">{initials(person.name)}</span>
+                      <span className="vv-person-photo vv-person-initials" aria-hidden="true">
+                        {initials(person.name)}
+                      </span>
                     )}
                     <h3>{person.name}</h3>
                     <p>{person.role}</p>
@@ -228,6 +314,7 @@ export default function Volunteers() {
                 </div>
               </div>
             );
+
             return (
               <article
                 className={`vv-squad vv-reveal${group.volunteers ? ' vv-squad--wide' : ''}`}
@@ -237,12 +324,25 @@ export default function Volunteers() {
                 <div
                   className={`vv-squad-inner vv-squad--${group.tint}${group.volunteers ? ' vv-squad-inner--toggle' : ''}`}
                   onClick={group.volunteers ? toggleVolunteers : undefined}
-                  onKeyDown={group.volunteers ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleVolunteers(); } } : undefined}
+                  onKeyDown={
+                    group.volunteers
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleVolunteers();
+                          }
+                        }
+                      : undefined
+                  }
                   tabIndex={group.volunteers ? 0 : undefined}
                   role={group.volunteers ? 'button' : undefined}
                   aria-expanded={group.volunteers ? studentOpen : undefined}
                   aria-controls={group.volunteers ? 'volunteer-list-panel' : undefined}
-                  aria-label={group.volunteers ? `${group.title} — ${studentOpen ? 'hide' : 'show'} volunteer list` : undefined}
+                  aria-label={
+                    group.volunteers
+                      ? `${group.title} — ${studentOpen ? 'hide' : 'show'} volunteer list`
+                      : undefined
+                  }
                 >
                   <div className="vv-squad-art">
                     <span className="vv-num-chip" aria-hidden="true">{`0${i + 1}`}</span>
@@ -262,54 +362,103 @@ export default function Volunteers() {
                         <div
                           ref={panelRef}
                           id="volunteer-list-panel"
-                          className="vv-volunteers-panel"
-                          style={{ height: 0, opacity: 0 }}
+                          className={`vv-volunteers-panel${studentOpen ? ' is-open' : ''}`}
                           aria-hidden={!studentOpen}
+                          inert={!studentOpen}
                           onClick={(e) => e.stopPropagation()}
+                          onTransitionEnd={(e) => {
+                            if (
+                              e.target === e.currentTarget &&
+                              e.propertyName === 'grid-template-rows'
+                            ) {
+                              ScrollTrigger.refresh();
+                              lenis?.resize();
+                            }
+                          }}
                         >
-                          <div className="vv-volunteers-panel-inner">
-                            <ul className="vv-vol-list">
-                              {studentVolunteers.length ? studentVolunteers.map((volunteer, vi) => (
-                                <li
-                                  className="vv-vol-row"
-                                  key={volunteer.name}
-                                  style={{ '--tilt': vi % 2 ? '0.7deg' : '-0.8deg' } as CSSProperties}
-                                >
-                                  <div className={`vv-vol-inner vv-vol--${volunteer.tint}`}>
-                                    <span className="vv-vol-chip" aria-hidden="true">{`0${vi + 1}`}</span>
-                                    {volunteer.photo ? (
-                                      <img className="vv-vol-avatar" src={volunteer.photo} alt="" loading="lazy" decoding="async" />
-                                    ) : (
-                                      <span className="vv-vol-avatar" aria-hidden="true">{initials(volunteer.name)}</span>
-                                    )}
-                                    <div className="vv-vol-person">
-                                      <h3>{volunteer.name}</h3>
-                                      <p><em>{volunteer.role}</em></p>
-                                    </div>
-                                    {volunteer.phone ? (
-                                      <a
-                                        className="vv-vol-phone"
-                                        href={`tel:${volunteer.phone.replace(/[^+\d]/g, '')}`}
-                                        aria-label={`Call ${volunteer.name} at ${volunteer.phone}`}
+                          <div className="vv-volunteers-panel-clip">
+                            <div className="vv-volunteers-panel-inner">
+                              {loadingCms ? (
+                                <div className="vv-empty" role="status">
+                                  <span className="vv-empty-icon" aria-hidden="true"><Sparkles size={21} strokeWidth={1.8} /></span>
+                                  <div>
+                                    <strong>Loading volunteers…</strong>
+                                    <p>Fetching the published student volunteer roster.</p>
+                                  </div>
+                                </div>
+                              ) : isSanityConfigured && isError ? (
+                                <div className="vv-empty" role="alert">
+                                  <span className="vv-empty-icon" aria-hidden="true"><Sparkles size={21} strokeWidth={1.8} /></span>
+                                  <div>
+                                    <strong>Couldn&rsquo;t load volunteers</strong>
+                                    <p>Check your connection and try again.</p>
+                                    <button
+                                      type="button"
+                                      className="gallery-retry"
+                                      style={{ marginTop: 10 }}
+                                      onClick={() => void refetch()}
+                                    >
+                                      Try again
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <ul className="vv-vol-list">
+                                  {studentVolunteers.length ? (
+                                    studentVolunteers.map((volunteer, vi) => (
+                                      <li
+                                        className="vv-vol-row"
+                                        key={volunteer.id}
+                                        style={{ '--tilt': vi % 2 ? '0.7deg' : '-0.8deg' } as CSSProperties}
                                       >
-                                        <Phone size={14} aria-hidden="true" />
-                                        <span>{volunteer.phone}</span>
-                                      </a>
-                                    ) : null}
-                                  </div>
-                                </li>
-                              )) : (
-                                <li className="vv-vol-row">
-                                  <div className="vv-empty">
-                                    <span className="vv-empty-icon" aria-hidden="true"><Sparkles size={21} strokeWidth={1.8} /></span>
-                                    <div>
-                                      <strong>Names dropping soon</strong>
-                                      <p>Volunteer names, roles &amp; photos land here once this squad is published.</p>
-                                    </div>
-                                  </div>
-                                </li>
+                                        <div className={`vv-vol-inner vv-vol--${volunteer.tint}`}>
+                                          <span className="vv-vol-chip" aria-hidden="true">{`0${vi + 1}`}</span>
+                                          {volunteer.photo ? (
+                                            <img
+                                              className="vv-vol-avatar"
+                                              src={volunteer.photo}
+                                              width={56}
+                                              height={56}
+                                              alt=""
+                                              loading="lazy"
+                                              decoding="async"
+                                            />
+                                          ) : (
+                                            <span className="vv-vol-avatar" aria-hidden="true">
+                                              {initials(volunteer.name)}
+                                            </span>
+                                          )}
+                                          <div className="vv-vol-person">
+                                            <h3>{volunteer.name}</h3>
+                                            <p><em>{volunteer.role}</em></p>
+                                          </div>
+                                          {volunteer.phone ? (
+                                            <a
+                                              className="vv-vol-phone"
+                                              href={`tel:${volunteer.phone.replace(/[^+\d]/g, '')}`}
+                                              aria-label={`Call ${volunteer.name} at ${volunteer.phone}`}
+                                            >
+                                              <Phone size={14} aria-hidden="true" />
+                                              <span>{volunteer.phone}</span>
+                                            </a>
+                                          ) : null}
+                                        </div>
+                                      </li>
+                                    ))
+                                  ) : (
+                                    <li className="vv-vol-row">
+                                      <div className="vv-empty">
+                                        <span className="vv-empty-icon" aria-hidden="true"><Sparkles size={21} strokeWidth={1.8} /></span>
+                                        <div>
+                                          <strong>Names dropping soon</strong>
+                                          <p>Volunteer names, roles &amp; photos land here once this squad is published.</p>
+                                        </div>
+                                      </div>
+                                    </li>
+                                  )}
+                                </ul>
                               )}
-                            </ul>
+                            </div>
                           </div>
                         </div>
                       </>
@@ -322,7 +471,6 @@ export default function Volunteers() {
             );
           })}
         </section>
-
       </main>
 
       <SiteFooter />
